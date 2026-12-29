@@ -13,8 +13,7 @@ export default defineConfig({
     port: 5173,
     strictPort: true,
     proxy: {
-      "/v1": { target: apiOrigin, ws: true, changeOrigin: true },
-      "/health": { target: apiOrigin, changeOrigin: true },
+      "/v1": { target: apiOrigin, changeOrigin: true },
     },
   },
 });

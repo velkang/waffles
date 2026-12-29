@@ -9,8 +9,7 @@ import { getWallets } from "@wallet-standard/app";
 import type { Wallet, WalletAccount } from "@wallet-standard/base";
 import { Connection, type Transaction } from "@solana/web3.js";
 import { api } from "./api";
-const rpcUrl =
-  import.meta.env.VITE_RPC_URL || `${window.location.origin}/v1/rpc`;
+const rpcUrl = import.meta.env.VITE_RPC_URL || "https://api.devnet.solana.com";
 export const connection = new Connection(rpcUrl, "confirmed");
 export type WalletSendPhase = "awaiting-wallet" | "submitting" | "confirming";
 interface WalletState {
@@ -76,8 +75,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   async function disconnect() {
     if (wallet) {
       const feature = wallet.features["standard:disconnect"] as
-        | { disconnect: () => Promise<void> }
-        | undefined;
+        { disconnect: () => Promise<void> } | undefined;
       await feature?.disconnect();
     }
     setWallet(null);
@@ -124,8 +122,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       skipPreflight: false,
     });
     onProgress?.("confirming", hash);
-    // The restricted HTTP proxy does not expose Solana RPC subscriptions.
-    // Confirm through statuses so local and deployed wallets use the same path.
+    // Confirm by polling: public devnet limits subscription connections.
     for (;;) {
       const status = (
         await connection.getSignatureStatuses([hash], {

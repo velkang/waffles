@@ -1,74 +1,65 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { api } from "../api";
-import {
-  DiscoveryIcon,
-  TokenPreview,
-  WeeklyRewardPreview,
-  useDiscoveryTime,
-} from "../discovery";
+import { DiscoveryIcon, RaiseCard } from "../discovery";
+import { listRaises, type Raise } from "../raise/chain";
+import { progressPct } from "../raise/display";
 import "../discovery.css";
 
 export const Route = createFileRoute("/")({ component: Explore });
 
 const views = [
-  ["new", "New launches"],
-  ["trending", "Trending · 1h"],
-  ["graduating", "Near graduation"],
-  ["graduated", "Graduated"],
-  ["volume", "Total volume"],
+  ["new", "Newest"],
+  ["raising", "Raising now"],
+  ["close", "Close to goal"],
+  ["funded", "Goal met"],
 ] as const;
+type View = (typeof views)[number][0];
+function inView(raises: Raise[], view: View) {
+  if (view === "new") return raises;
+  if (view === "funded") return raises.filter((r) => r.stage !== "raising");
+  const open = raises.filter((r) => r.stage === "raising");
+  return view === "raising"
+    ? open
+    : open.toSorted((a, b) => progressPct(b) - progressPct(a));
+}
 
 function Explore() {
-  const [sort, setSort] = useState("new");
-  const [committed, setCommitted] = useState(false);
+  const [view, setView] = useState<View>("new");
   const [search, setSearch] = useState("");
-  const now = useDiscoveryTime();
   const query = useQuery({
-    queryKey: ["markets", sort, committed],
-    queryFn: () => api.markets(sort, committed),
-    refetchInterval: 30_000,
+    queryKey: ["raises"],
+    queryFn: listRaises,
+    refetchInterval: 60_000,
   });
   const term = search.trim().toLowerCase();
-  const markets =
-    query.data?.launches.filter((market) =>
-      [market.name, market.symbol, market.mint].some((value) =>
-        value.toLowerCase().includes(term),
-      ),
-    ) ?? [];
+  const raises = inView(query.data ?? [], view).filter((raise) =>
+    [raise.name, raise.symbol, raise.mint].some((value) =>
+      value.toLowerCase().includes(term),
+    ),
+  );
 
   return (
     <div className="discover-page">
       <section className="discover-intro" aria-labelledby="explore-title">
         <div className="discover-welcome">
           <h1 id="explore-title">
-            <span className="waffle-heading-long">
-              Fresh out of
-              <br />
-              <span>the waffle iron.</span>
-            </span>
-            <span className="waffle-heading-compact">
-              Fresh off
-              <br />
-              <span>the iron.</span>
-            </span>
+            Raise for a goal.
+            <br />
+            <span>Show the terms first.</span>
           </h1>
           <p>
-            Discover Solana launches, inspect creator commitments, and earn
-            entries into weekly raffles through eligible activity.
+            Launch a coin to fund something real. Your goal, your share and your
+            locked tokens are fixed before anyone buys.
           </p>
           <div className="discover-intro-actions">
             <Link to="/create" className="market-primary">
-              Launch a coin <DiscoveryIcon name="arrow" />
-            </Link>
-            <Link to="/rewards" className="discover-text-link">
-              How rewards work <DiscoveryIcon name="arrow" />
+              Start a raise <DiscoveryIcon name="arrow" />
             </Link>
           </div>
           <p className="discover-network-note">
-            <DiscoveryIcon name="layers" /> Your trades stay on Waffles. From
-            bonding curve to pool.
+            <DiscoveryIcon name="layers" /> Launches and trading pools run on
+            Meteora.
           </p>
         </div>
         <div className="waffle-hero-art">
@@ -79,24 +70,17 @@ function Explore() {
             height="360"
             fetchPriority="high"
           />
-          <span className="waffle-art-caption">
-            A little meme. A lot of personality.
-          </span>
         </div>
-        <WeeklyRewardPreview now={now} />
       </section>
 
       <section className="discover-markets" aria-labelledby="markets-title">
         <div className="discover-section-heading">
           <div className="discover-title-row">
             <h2 id="markets-title">What’s cooking?</h2>
-            <span className="discover-update">
-              <span aria-hidden="true" /> Updates every 30s
-            </span>
           </div>
           <label className="discover-search">
             <DiscoveryIcon name="search" />
-            <span className="discover-sr-only">Search tokens in this view</span>
+            <span className="discover-sr-only">Search raises in this view</span>
             <input
               type="search"
               placeholder="Search this view…"
@@ -106,45 +90,34 @@ function Explore() {
           </label>
         </div>
         <div className="discover-controls">
-          <div className="discover-tabs" role="group" aria-label="Market view">
+          <div className="discover-tabs" role="group" aria-label="Raise view">
             {views.map(([id, label]) => (
               <button
                 key={id}
                 type="button"
-                aria-pressed={sort === id}
-                onClick={() => setSort(id)}
+                aria-pressed={view === id}
+                onClick={() => setView(id)}
               >
                 {label}
               </button>
             ))}
           </div>
-          <label
-            className={`discover-filter${committed ? " is-selected" : ""}`}
-          >
-            <input
-              type="checkbox"
-              checked={committed}
-              onChange={(event) => setCommitted(event.target.checked)}
-            />
-            <DiscoveryIcon name="lock" /> Active commitments
-          </label>
         </div>
         <div className="discover-results-meta" role="status" aria-live="polite">
           <span>
             {query.isPending
-              ? "Loading markets…"
-              : query.isError
-                ? "Market data unavailable"
-                : `${markets.length} ${markets.length === 1 ? "market" : "markets"}${term ? " matching your search" : " in this view"}`}
+              ? "Loading raises…"
+              : query.isError && !query.data
+                ? "Raises unavailable"
+                : `${raises.length} ${raises.length === 1 ? "raise" : "raises"}`}
           </span>
-          <span>All values in SOL · Finalized activity</span>
+          <span>Read from Solana devnet</span>
         </div>
-
-        {query.isError ? (
+        {query.isError && !query.data ? (
           <div className="discover-empty" role="alert">
             <DiscoveryIcon name="layers" />
-            <h3>Markets couldn’t be loaded</h3>
-            <p>We couldn’t reach the latest market data. Please try again.</p>
+            <h3>Raises couldn’t be loaded</h3>
+            <p>Solana devnet may be busy. Please try again.</p>
             <button
               className="market-primary"
               type="button"
@@ -154,11 +127,7 @@ function Explore() {
             </button>
           </div>
         ) : query.isPending ? (
-          <div
-            className="discover-grid"
-            aria-busy="true"
-            aria-label="Loading markets"
-          >
+          <div className="discover-grid" aria-busy="true">
             {Array.from({ length: 3 }, (_, index) => (
               <div className="discover-skeleton" key={index} aria-hidden="true">
                 <div />
@@ -168,82 +137,30 @@ function Explore() {
               </div>
             ))}
           </div>
-        ) : !markets.length ? (
+        ) : !raises.length ? (
           <div className="discover-empty">
             <DiscoveryIcon name={term ? "search" : "layers"} />
-            <h3>
-              {term
-                ? "No matching tokens in this view"
-                : committed
-                  ? "No active commitments in this view"
-                  : "No markets in this view yet"}
-            </h3>
+            <h3>{term ? "No matching raises" : "No raises here yet"}</h3>
             <p>
               {term
-                ? "Try a token name, ticker, or mint address, or choose another market view."
-                : committed
-                  ? "Try another view or remove the filter to discover more launches."
-                  : "Try another market view, or return when more devnet activity has finalized."}
+                ? "Try a name, ticker or coin address."
+                : "Try another view, or start the first one."}
             </p>
-            {term || committed ? (
-              <button
-                className="market-button"
-                type="button"
-                onClick={() => {
-                  setSearch("");
-                  setCommitted(false);
-                }}
-              >
-                Clear filters
-              </button>
-            ) : (
-              <Link to="/create" className="market-primary">
-                Launch a coin <DiscoveryIcon name="arrow" />
-              </Link>
-            )}
           </div>
         ) : (
           <div className="discover-grid">
-            {markets.map((market) => (
-              <TokenPreview key={market.mint} market={market} now={now} />
+            {raises.map((raise) => (
+              <RaiseCard key={raise.mint} raise={raise} />
             ))}
           </div>
         )}
         <div className="discover-market-note">
           <DiscoveryIcon name="info" />
           <p>
-            Commitments show what a creator has committed. They don’t guarantee
-            a token’s value. Activity rankings are not quality ratings.
+            Fixed terms don’t guarantee a project succeeds or a coin keeps its
+            value.
           </p>
         </div>
-      </section>
-
-      <section
-        className="discover-explainer"
-        aria-label="Participating in Waffles"
-      >
-        <div>
-          <DiscoveryIcon name="layers" />
-          <p>
-            <strong>Discover & trade</strong>
-            <span>New launches and graduated pools, in one place.</span>
-          </p>
-        </div>
-        <div>
-          <DiscoveryIcon name="lock" />
-          <p>
-            <strong>Look closer</strong>
-            <span>Inspect funded locks and future fee commitments.</span>
-          </p>
-        </div>
-        <Link to="/rewards">
-          <DiscoveryIcon name="ticket" />
-          <p>
-            <strong>Make participation count</strong>
-            <span>Explore trading, holding, and creator tickets.</span>
-          </p>
-          <DiscoveryIcon name="arrow" />
-        </Link>
       </section>
     </div>
   );

@@ -86,6 +86,13 @@
 .trade-stack .trade-form h2 {
   font-size: 27px;
 }
+.trade-stack .trade-form > h2:not(:first-child) {
+  margin-top: 28px;
+}
+.trade-stack .trade-form > .market-button {
+  width: 100%;
+  margin-top: 16px;
+}
 .trade-side {
   width: 100%;
   margin-top: 18px;

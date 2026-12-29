@@ -34,7 +34,7 @@ export function TransactionNotice({
             {phase === "awaiting-wallet"
               ? "Check the amounts and approve or reject the request in your wallet."
               : phase === "confirmed" || phase === "indexing"
-                ? "Confirmed on Solana. Finalized balances and rewards may take a moment to update."
+                ? "Confirmed on Solana. Balances may take a moment to update."
                 : phase === "confirming"
                   ? "Your transaction was submitted. Keep this page open while Solana confirms it."
                   : phase === "error"

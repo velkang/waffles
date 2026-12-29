@@ -27,18 +27,22 @@ Use Node 22+, pnpm 10.15.1, Rust 1.93 and Anchor 0.31.1.
 
 ```sh
 pnpm install --frozen-lockfile
-cp api/.dev.vars.example api/.dev.vars
-cp jobs/.dev.vars.example jobs/.dev.vars
-pnpm db:local
+cp web/.env.example web/.env.local
 pnpm dev
 ```
+
+This starts the site on `http://localhost:5173` and its Worker on port 8787.
+Raises launch and trade on Meteora, and the browser reads them directly from
+Solana, so the API and ingestion are not needed. The `VITE_*` values in
+`web/.env.example` are public addresses. A deployed build needs them set as build
+variables too.
+
+To run the earlier API and ingestion separately, copy `api/.dev.vars.example` and
+`jobs/.dev.vars.example` to `.dev.vars`, run `pnpm db:local`, then `pnpm dev:api`.
 
 Configure a devnet RPC and matching runtime settings in the ignored `.dev.vars`
 files before starting ingestion. Never commit RPC credentials or signing keys.
 Keep wallets on public Solana devnet.
-
-The default frontend is `http://localhost:5173`, with the API on port 8787.
-Use `pnpm dev:web` or `pnpm dev:api` to start either package separately.
 
 ## Cloudflare deployment
 
@@ -54,7 +58,7 @@ The jobs coordinator uses a recurring Durable Object alarm for ingestion and
 minute-level maintenance; it does not require a cron slot. After the first jobs
 deployment (or to restart scheduling), send an authenticated `POST /start` to the
 jobs Worker with its `OPERATIONS_TOKEN` as a Bearer token. The same operation
-starts local ingestion after `pnpm dev`. Preserve indexing checkpoints on restart.
+starts local ingestion after `pnpm dev:api`. Preserve indexing checkpoints on restart.
 RPC reads and submissions from the API and jobs share the jobs Worker's `RPC`
 Durable Object. `RPC_CU_PER_SECOND` is set to 320 against the deployment's reported
 400 CU/s allowance; background work gets half of the configured refill rate so

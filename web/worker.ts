@@ -1,62 +1,140 @@
 interface Env {
-  API: Fetcher;
   ASSETS: Fetcher;
+  MEDIA: R2Bucket;
+  UPLOAD_LIMIT: RateLimit;
+  GENESIS_HASH: string;
+}
+const MAX_IMAGE = 5 * 1024 * 1024;
+const MAX_JSON = 100_000;
+
+class HttpError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+const json = (value: unknown, status = 200) =>
+  Response.json(value, { status, headers: { "Cache-Control": "no-store" } });
+async function limitUploads(request: Request, env: Env) {
+  const key = request.headers.get("CF-Connecting-IP") ?? "local";
+  if (!(await env.UPLOAD_LIMIT.limit({ key })).success)
+    throw new HttpError(429, "Too many requests. Try again in a minute.");
+}
+async function readJson(request: Request): Promise<Record<string, unknown>> {
+  const text = await request.text();
+  if (text.length > MAX_JSON) throw new HttpError(413, "Request is too large");
+  try {
+    const value: unknown = JSON.parse(text);
+    if (value && typeof value === "object" && !Array.isArray(value))
+      return value as Record<string, unknown>;
+  } catch {}
+  throw new HttpError(400, "Expected a JSON object");
+}
+
+const signatures: Record<string, (bytes: Uint8Array) => boolean> = {
+  "image/png": (b) => b.slice(0, 8).join(",") === "137,80,78,71,13,10,26,10",
+  "image/jpeg": (b) => b[0] === 255 && b[1] === 216 && b[2] === 255,
+  "image/webp": (b) => ascii(b, 0, 4) === "RIFF" && ascii(b, 8, 12) === "WEBP",
+  "image/gif": (b) => /^GIF8[79]a$/.test(ascii(b, 0, 6)),
+};
+const ascii = (bytes: Uint8Array, from: number, to: number) =>
+  new TextDecoder().decode(bytes.slice(from, to));
+async function store(
+  env: Env,
+  request: Request,
+  folder: "images" | "metadata",
+  body: Uint8Array | string,
+  contentType: string,
+) {
+  const name = `${folder}/${crypto.randomUUID()}`;
+  await env.MEDIA.put(name, body, { httpMetadata: { contentType } });
+  return json({ url: `${new URL(request.url).origin}/v1/assets/${name}` }, 201);
+}
+async function uploadImage(request: Request, env: Env) {
+  await limitUploads(request, env);
+  if (Number(request.headers.get("Content-Length") ?? 0) > MAX_IMAGE + 10_000)
+    throw new HttpError(413, "Choose an image up to 5 MB");
+  const file = (await request.formData()).get("file");
+  if (!(file instanceof File) || file.size > MAX_IMAGE || file.size < 12)
+    throw new HttpError(400, "Choose an image up to 5 MB");
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (!signatures[file.type]?.(bytes))
+    throw new HttpError(400, "Image contents do not match the declared format");
+  return store(env, request, "images", bytes, file.type);
+}
+async function saveMetadata(request: Request, env: Env) {
+  await limitUploads(request, env);
+  const data = await readJson(request);
+  const text = (field: string, max: number, required = true) => {
+    const value = data[field];
+    if (
+      typeof value !== "string" ||
+      value.length > max ||
+      (required && !value.trim())
+    )
+      throw new HttpError(400, `Check the ${field} field`);
+    return value.trim();
+  };
+  const metadata = {
+    name: text("name", 32),
+    symbol: text("symbol", 10),
+    description: text("description", 280),
+    image: text("image", 300, false),
+  };
+  return store(
+    env,
+    request,
+    "metadata",
+    JSON.stringify(metadata),
+    "application/json",
+  );
+}
+async function asset(name: string, env: Env) {
+  const object = /^(images|metadata)\/[a-zA-Z0-9-]+$/.test(name)
+    ? await env.MEDIA.get(name)
+    : null;
+  if (!object) throw new HttpError(404, "Not found");
+  const headers = new Headers({
+    "Cache-Control": "public, max-age=31536000, immutable",
+    "Access-Control-Allow-Origin": "*",
+    "X-Content-Type-Options": "nosniff",
+    ETag: object.httpEtag,
+  });
+  object.writeHttpMetadata(headers);
+  return new Response(object.body, { headers });
+}
+
+async function route(request: Request, env: Env) {
+  const { pathname } = new URL(request.url);
+  if (request.method === "GET") {
+    if (pathname === "/v1/config")
+      return json({
+        network: "devnet",
+        genesisHash: env.GENESIS_HASH,
+        configured: true,
+        upgradeAuthority: null,
+      });
+    if (pathname.startsWith("/v1/assets/"))
+      return asset(pathname.slice("/v1/assets/".length), env);
+  }
+  if (request.method === "POST") {
+    if (pathname === "/v1/uploads") return uploadImage(request, env);
+    if (pathname === "/v1/metadata") return saveMetadata(request, env);
+  }
+  if (pathname.startsWith("/v1/")) throw new HttpError(404, "Not found");
+  return env.ASSETS.fetch(request);
 }
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
-    const url = new URL(request.url);
-    if (url.pathname.startsWith("/v1/") || url.pathname.startsWith("/health"))
-      return env.API.fetch(request);
-    const response = await env.ASSETS.fetch(request);
-    const mint = url.pathname.match(
-      /^\/token\/([1-9A-HJ-NP-Za-km-z]{32,44})$/,
-    )?.[1];
-    if (!mint || !response.headers.get("Content-Type")?.includes("text/html"))
-      return response;
-    const data = await env.API.fetch(
-      new Request(`${url.origin}/v1/launches/${mint}`),
-    );
-    if (!data.ok) return response;
-    const { launch } = (await data.json()) as {
-      launch: {
-        name: string;
-        symbol: string;
-        description: string;
-        imageUri: string;
-      } | null;
-    };
-    if (!launch) return response;
-    const escape = (value: string) =>
-      value.replace(
-        /[&<>"']/g,
-        (c) =>
-          ({
-            "&": "&amp;",
-            "<": "&lt;",
-            ">": "&gt;",
-            '"': "&quot;",
-            "'": "&#39;",
-          })[c]!,
-      );
-    return new HTMLRewriter()
-      .on("title", {
-        element(e) {
-          e.setInnerContent(`${launch.name} · waffles.meme`);
-        },
-      })
-      .on("head", {
-        element(e) {
-          e.append(
-            `<meta property="og:title" content="${escape(launch.name)}"><meta property="og:description" content="${escape(launch.description)}">`,
-            { html: true },
-          );
-          if (launch.imageUri.startsWith("https://"))
-            e.append(
-              `<meta property="og:image" content="${escape(launch.imageUri)}">`,
-              { html: true },
-            );
-        },
-      })
-      .transform(response);
+  async fetch(request, env) {
+    try {
+      return await route(request, env);
+    } catch (error) {
+      if (error instanceof HttpError)
+        return json({ error: error.message }, error.status);
+      console.error("Request failed", error);
+      return json({ error: "Something went wrong. Try again." }, 500);
+    }
   },
 } satisfies ExportedHandler<Env>;

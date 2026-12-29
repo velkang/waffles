@@ -1,10 +1,4 @@
-import type {
-  Market,
-  Commitment,
-  SolTrade,
-  SolClaim,
-  CategoryTickets,
-} from "@waffles/shared/solana";
+import type { SolClaim, CategoryTickets } from "@waffles/shared/solana";
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, init);
   const data = await response.json();
@@ -33,19 +27,6 @@ export interface CurrentRewards {
 }
 export const api = {
   config: () => request<Config>("/v1/config"),
-  markets: (sort: string, committed: boolean) =>
-    request<{ launches: Market[] }>(
-      `/v1/launches?sort=${sort}&committed=${committed}`,
-    ),
-  market: (mint: string) =>
-    request<{
-      launch: Market | null;
-      holdingCheckpoint: { at: number; completed: boolean } | null;
-    }>(`/v1/launches/${mint}`),
-  trades: (mint: string) =>
-    request<{ trades: SolTrade[] }>(`/v1/trades?token=${mint}`),
-  commitments: (mint: string) =>
-    request<{ commitments: Commitment[] }>(`/v1/commitments/${mint}`),
   rewards: (wallet?: string) =>
     request<CurrentRewards>(
       `/v1/rewards/current${wallet ? `?address=${wallet}` : ""}`,

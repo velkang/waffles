@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { PublicKey } from "@solana/web3.js";
+import { PublicKey, type Signer, type Transaction } from "@solana/web3.js";
 import { buildTransaction, type TxAction } from "@waffles/shared/client";
 import { connection, useWallet } from "./wallet";
 import { useQueryClient } from "@tanstack/react-query";
@@ -12,7 +12,24 @@ export function useTransaction() {
   const [pending, setPending] = useState(false),
     [error, setError] = useState(""),
     [signature, setSignature] = useState("");
-  async function send(input: TxAction) {
+  const send = (input: TxAction) =>
+    submit((owner) => buildTransaction(connection, owner, input));
+  /** Send a transaction built elsewhere, adding its fee payer and signatures. */
+  const run = <T extends { transaction: Transaction; signers: Signer[] }>(
+    build: (owner: PublicKey) => Promise<T>,
+  ) =>
+    submit(async (owner) => {
+      const built = await build(owner);
+      const latest = await connection.getLatestBlockhash("confirmed");
+      built.transaction.feePayer = owner;
+      built.transaction.recentBlockhash = latest.blockhash;
+      built.transaction.lastValidBlockHeight = latest.lastValidBlockHeight;
+      if (built.signers.length) built.transaction.partialSign(...built.signers);
+      return { ...built, lastValidBlockHeight: latest.lastValidBlockHeight };
+    });
+  async function submit<
+    T extends { transaction: Transaction; lastValidBlockHeight: number },
+  >(build: (owner: PublicKey) => Promise<T>) {
     if (inFlight.current) return null;
     inFlight.current = true;
     setPending(true);
@@ -22,11 +39,7 @@ export function useTransaction() {
     try {
       if (!wallet.account)
         throw new Error("Connect a Solana devnet wallet first");
-      const built = await buildTransaction(
-        connection,
-        new PublicKey(wallet.account.address),
-        input,
-      );
+      const built = await build(new PublicKey(wallet.account.address));
       const hash = await wallet.send(
         built.transaction,
         built.lastValidBlockHeight,
@@ -55,6 +68,7 @@ export function useTransaction() {
   }
   return {
     send,
+    run,
     pending,
     error,
     signature,

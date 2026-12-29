@@ -1,0 +1,97 @@
+import { formatUnits } from "@waffles/shared/solana";
+import { TransactionNotice } from "../components";
+import { useTransaction } from "../transaction";
+import { useWallet } from "../wallet";
+import {
+  claimFees,
+  lockCreatorTokens,
+  openTradingPool,
+  takeShare,
+  type Raise,
+} from "./chain";
+
+/** Finish a raise that met its goal, and pay its creator. */
+export function RaiseActions({ raise }: { raise: Raise }) {
+  const wallet = useWallet(),
+    tx = useTransaction();
+  const isCreator = wallet.account?.address === raise.creator;
+  const finishing = raise.stage === "goal-met" || raise.stage === "ready";
+  const canTakeShare = isCreator && raise.stage !== "raising";
+  if (!finishing && !isCreator && tx.phase === "idle") return null;
+  const { symbol: unit, decimals } = raise.payment;
+  const needsLock = raise.stage === "goal-met" && raise.lockedTokens > 0n;
+  return (
+    <section className="trade-form analytics-panel">
+      {finishing && (
+        <>
+          <h2>Goal met. Finish the raise</h2>
+          <p>
+            {needsLock
+              ? "Step 1 of 2: lock the creator’s coins. "
+              : "Last step: open the trading pool. "}
+            Anyone can do this. You only pay network costs.
+          </p>
+          <button
+            className="market-primary"
+            disabled={tx.pending}
+            onClick={() =>
+              wallet.account
+                ? void tx.run((payer) =>
+                    needsLock
+                      ? lockCreatorTokens(payer, raise)
+                      : openTradingPool(payer, raise),
+                  )
+                : window.dispatchEvent(new Event("waffles:connect-wallet"))
+            }
+          >
+            {tx.pending
+              ? tx.label
+              : !wallet.account
+                ? "Connect wallet"
+                : needsLock
+                  ? "Lock creator’s coins"
+                  : "Open trading pool"}
+          </button>
+        </>
+      )}
+      {isCreator && (
+        <>
+          <h2>Your raise</h2>
+          {canTakeShare && !raise.sharePaid && (
+            <button
+              className="market-primary"
+              disabled={tx.pending}
+              onClick={() =>
+                void tx.run((creator) => takeShare(creator, raise))
+              }
+            >
+              Take your share · {formatUnits(raise.shareAmount, decimals)}{" "}
+              {unit}
+            </button>
+          )}
+          {raise.stage === "raising" && (
+            <p>Your {raise.sharePct}% share unlocks when the goal is met.</p>
+          )}
+          {raise.sharePaid && <p>Your share has been paid.</p>}
+          {raise.unclaimedFees > 0n && (
+            <button
+              className="market-button"
+              disabled={tx.pending}
+              onClick={() =>
+                void tx.run((creator) => claimFees(creator, raise))
+              }
+            >
+              Claim trading fees ·{" "}
+              {formatUnits(raise.unclaimedFees, decimals, 6)} {unit}
+            </button>
+          )}
+        </>
+      )}
+      <TransactionNotice
+        error={tx.error}
+        signature={tx.signature}
+        phase={tx.phase}
+      />
+    </section>
+  );
+}

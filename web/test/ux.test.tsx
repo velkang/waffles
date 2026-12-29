@@ -2,45 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { activeLocks, supplyPercentage, weekRemaining } from "../src/ux";
+import { supplyPercentage, weekRemaining } from "../src/ux";
 import { TransactionNotice } from "../src/components";
 import { protocolDetails } from "../src/analytics-data";
-import type { Commitment } from "@waffles/shared/solana";
 
-const lock = (changes: Partial<Commitment>): Commitment => ({
-  id: "example",
-  mint: "example",
-  owner: "example",
-  asset: "token",
-  amount: "100",
-  purchaseCost: null,
-  startAt: 50,
-  unlockAt: 200,
-  withdrawn: false,
-  kind: "purchased-tokens",
-  ...changes,
-});
-
-test("only still-funded and still-locked assets enter the active summary", () => {
-  const summary = activeLocks(
-    [
-      lock({ amount: "120" }),
-      lock({ asset: "sol", amount: "50", unlockAt: 250 }),
-      lock({ amount: "900", withdrawn: true }),
-      lock({ amount: "900", unlockAt: 100 }),
-      lock({ amount: "0" }),
-    ],
-    100,
-  );
-  assert.deepEqual(summary, { tokens: 120n, sol: 50n, nextUnlock: 200 });
-});
-test("unlocked but unwithdrawn deposits do not imply an active commitment", () => {
-  assert.deepEqual(activeLocks([lock({ unlockAt: 99 })], 100), {
-    tokens: 0n,
-    sol: 0n,
-    nextUnlock: null,
-  });
-});
 test("a small real lock is never labelled zero percent", () => {
   assert.equal(supplyPercentage("88376678400", "1000000000000000"), "<0.01%");
   assert.equal(supplyPercentage(0n, 100n), "0%");
