@@ -51,7 +51,11 @@ export function useTransaction() {
       setSignature(hash);
       setPhase("indexing");
       try {
-        await query.invalidateQueries();
+        // Trades can be slow to read, so don't hold the confirmation for them.
+        void query.invalidateQueries({ queryKey: ["trades"] });
+        await query.invalidateQueries({
+          predicate: ({ queryKey }) => queryKey[0] !== "trades",
+        });
       } catch {
         /* Confirmation is independent of refreshing indexed data. */
       }

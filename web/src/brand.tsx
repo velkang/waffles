@@ -61,7 +61,7 @@ export function WalletWelcome() {
           <span>stack of Waffles.</span>
         </h1>
         <p>
-          Your coins, creator earnings, and commitments, all in one place.
+          The coins you hold and the raises you started, all in one place.
           Connect your Solana devnet wallet to see what’s cooking.
         </p>
         <button

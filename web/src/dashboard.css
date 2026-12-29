@@ -15,30 +15,6 @@
   margin: 8px 0 0 !important;
   line-height: 1.65;
 }
-.dashboard-shortcuts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 26px;
-  border-bottom: 1px solid var(--palette-line);
-  margin-bottom: 24px;
-}
-.dashboard-shortcuts a {
-  min-height: 48px;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  font-weight: 800;
-  color: var(--palette-accent);
-}
-.dashboard-shortcuts a:hover {
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-.dashboard-shortcuts span {
-  font-variant-numeric: tabular-nums;
-  color: var(--palette-secondary);
-}
 .portfolio-address {
   display: flex;
   align-items: center;
@@ -242,45 +218,6 @@
 .creator-launch .analytics-fees dd {
   overflow-wrap: anywhere;
 }
-.commitment-filters {
-  margin: 20px 0 8px;
-  flex-wrap: wrap;
-}
-.commitment-filters button {
-  min-height: 44px;
-}
-.portfolio-commitment-table td:first-child {
-  white-space: normal;
-  min-width: 160px;
-}
-.portfolio-commitment-table td:first-child > strong {
-  display: block;
-  font-weight: 700;
-}
-.portfolio-commitment-table td:first-child a {
-  display: inline-flex;
-  margin-top: 8px;
-  font-size: 12px;
-  color: var(--palette-accent);
-}
-.portfolio-commitment-table :is(td, th):last-child {
-  padding-right: 0;
-}
-.commitment-status {
-  font-size: 12px;
-  color: var(--palette-secondary);
-}
-.commitment-status.is-locked {
-  color: var(--palette-berry);
-  background: var(--palette-berry-bg);
-  padding: 7px 10px;
-  border-radius: 8px;
-  font-weight: 800;
-}
-.additional-lock details {
-  margin-top: 20px;
-}
-.additional-lock summary,
 .protocol-addresses summary {
   min-height: 44px;
   padding: 12px 0;
@@ -289,65 +226,6 @@
   font-size: 14px;
   font-weight: 800;
 }
-.lock-explanation {
-  max-width: 65ch;
-}
-.additional-lock .lock-form {
-  max-width: none;
-}
-.additional-lock fieldset {
-  border: 0;
-  margin: 0;
-  padding: 0;
-  min-width: 0;
-}
-.lock-fields {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-}
-.lock-fields .field {
-  margin: 0;
-  min-width: 0;
-}
-.lock-fields :is(select, input) {
-  width: 100%;
-  min-width: 0;
-}
-.additional-lock .lock-warning {
-  background: var(--palette-notice);
-  color: var(--palette-warning);
-  padding: 12px 16px;
-  border-radius: 12px;
-  font-size: 12px;
-}
-.portfolio-peek {
-  margin: 0 0 24px;
-  padding: 30px;
-  background: var(--palette-surface);
-  border: 1px solid var(--palette-line);
-  border-radius: 22px;
-}
-.portfolio-peek h2 {
-  font-family: var(--font-display), sans-serif;
-  font-weight: 600;
-}
-.portfolio-peek dl {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 30px;
-  margin-top: 26px;
-}
-.portfolio-peek dt {
-  font-size: 14px;
-  font-weight: 800;
-}
-.portfolio-peek dd {
-  margin-top: 8px;
-  color: var(--palette-secondary);
-  font-size: 25px;
-}
-.portfolio-peek a,
 .activity-zero a {
   color: var(--palette-accent);
   text-decoration: underline;
@@ -646,9 +524,6 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 16px;
   }
-  .portfolio-commitment-table :is(td, th) {
-    padding-inline: 10px;
-  }
 }
 @media (max-width: 760px) {
   .portfolio-holdings-layout,
@@ -681,9 +556,6 @@
   .portfolio-unlock > a {
     justify-self: start;
   }
-  .portfolio-peek dl {
-    gap: 20px;
-  }
 }
 @media (max-width: 600px) {
   .dashboard-heading {
@@ -703,40 +575,9 @@
   .analytics-page .dashboard-heading p {
     font-size: 13px;
   }
-  .dashboard-shortcuts {
-    gap: 0 18px;
-  }
-  .dashboard-shortcuts a {
-    font-size: 12px;
-  }
   .portfolio-page .wallet-welcome {
     margin-block: 10px 35px;
     min-height: 0;
-  }
-  .portfolio-peek {
-    padding: 22px;
-  }
-  .portfolio-peek > .ux-panel-heading {
-    align-items: start;
-    flex-direction: column;
-  }
-  .portfolio-peek dl {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
-    margin-top: 16px;
-  }
-  .portfolio-peek dl > div {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 6px 16px;
-    padding: 18px 0;
-    border-bottom: 1px solid var(--palette-line);
-  }
-  .portfolio-peek dd {
-    grid-column: 2;
-    grid-row: 1;
-    margin: 0;
-    font-size: 18px;
   }
   .holding-balance strong {
     font-size: 14px;
@@ -762,63 +603,6 @@
   .creator-launch .button-row > button {
     width: 100%;
     white-space: normal;
-  }
-  .portfolio-commitment-table {
-    display: block;
-  }
-  .portfolio-commitment-table thead {
-    display: none;
-  }
-  .portfolio-commitment-table tbody {
-    display: block;
-  }
-  .portfolio-commitment-table tr {
-    display: block;
-    padding: 16px 0;
-    border-top: 1px solid var(--palette-line);
-  }
-  .portfolio-commitment-table td {
-    display: flex;
-    justify-content: space-between;
-    gap: 20px;
-    border: 0;
-    padding: 9px 0;
-    text-align: right;
-    white-space: normal;
-    font-size: 12px;
-  }
-  .portfolio-commitment-table td::before {
-    content: attr(data-label);
-    text-align: left;
-    color: var(--palette-secondary);
-    font-size: 11px;
-    margin-right: auto;
-  }
-  .portfolio-commitment-table td:first-child {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    text-align: right;
-  }
-  .portfolio-commitment-table td:first-child::before {
-    grid-row: 1 / 3;
-  }
-  .portfolio-commitment-table td:first-child a {
-    margin: 0;
-    justify-self: end;
-    grid-column: 2;
-  }
-  .portfolio-commitment-table td[data-label="Amount"] {
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-  .commitments-panel > .ux-panel-heading {
-    align-items: start;
-  }
-  .commitments-panel .market-table-wrap {
-    border-radius: 0;
-  }
-  .lock-fields {
-    grid-template-columns: minmax(0, 1fr);
   }
   .activity-toolbar {
     align-items: start;
@@ -869,13 +653,6 @@
     padding-inline: 12px;
   }
 }
-.portfolio-peek dd.peek-description {
-  color: var(--palette-secondary);
-  font-size: 13px;
-  line-height: 1.7;
-  max-width: 30ch;
-  margin-top: 8px;
-}
 .activity-totals dd.activity-metric-note {
   display: block;
   font-family: var(--font-sans), sans-serif;
@@ -883,12 +660,4 @@
   letter-spacing: 0;
   color: var(--palette-secondary);
   margin: 8px 0 0;
-}
-@media (max-width: 600px) {
-  .portfolio-peek dd.peek-description {
-    grid-column: 1 / -1;
-    grid-row: auto;
-    margin: 0;
-    max-width: 40ch;
-  }
 }

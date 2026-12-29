@@ -1,8 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { NATIVE_MINT } from "@solana/spl-token";
-import { Keypair } from "@solana/web3.js";
-import type { PoolConfig } from "@meteora-ag/dynamic-bonding-curve-sdk";
+import { Keypair, type VersionedTransactionResponse } from "@solana/web3.js";
+import {
+  deriveDbcPoolAuthority,
+  type PoolConfig,
+} from "@meteora-ag/dynamic-bonding-curve-sdk";
+import { derivePoolAuthority } from "@meteora-ag/cp-amm-sdk";
 import { BN } from "@waffles/shared/client";
 import {
   checkLabel,
@@ -11,6 +15,12 @@ import {
   parseTerms,
 } from "../src/raise/terms";
 import { lockSummary, progressPct } from "../src/raise/display";
+import {
+  decodeTrade,
+  readTrades,
+  toCandles,
+  type Trade,
+} from "../src/raise/trades";
 
 const form = {
   goal: "50",
@@ -145,5 +155,144 @@ test("progress and locks read plainly", () => {
   assert.equal(
     lockSummary({ lockedTokens: 0n, lockSeconds: 0 }),
     "No creator tokens locked",
+  );
+});
+
+test("only real trades are read from a pool's balance changes", () => {
+  const mint = Keypair.generate().publicKey.toBase58(),
+    payMint = NATIVE_MINT.toBase58(),
+    wallet = Keypair.generate().publicKey;
+  const curve = deriveDbcPoolAuthority().toBase58(),
+    pool = derivePoolAuthority().toBase58();
+  const read = (
+    changes: [owner: string, mint: string, before: string, after: string][],
+    err: object | null = null,
+  ) => {
+    const side = (at: 2 | 3) =>
+      changes.map((change) => ({
+        owner: change[0],
+        mint: change[1],
+        uiTokenAmount: { amount: change[at] },
+      }));
+    return decodeTrade(
+      "signature",
+      {
+        blockTime: 100,
+        meta: { err, preTokenBalances: side(2), postTokenBalances: side(3) },
+        transaction: { message: { staticAccountKeys: [wallet] } },
+      } as unknown as VersionedTransactionResponse,
+      { mint, payMint },
+    );
+  };
+  const buy = read([
+    [curve, mint, "900", "400"],
+    [curve, payMint, "10", "60"],
+  ]);
+  assert.deepEqual(buy, {
+    signature: "signature",
+    at: 100,
+    buy: true,
+    wallet: wallet.toBase58(),
+    coins: "500",
+    paid: "50",
+  });
+  const sell = read([
+    [pool, mint, "0", "70"],
+    [pool, payMint, "30", "9"],
+  ]);
+  assert.equal(sell?.buy, false);
+  assert.equal(sell?.paid, "21");
+  // A creator payout, then opening the trading pool.
+  assert.equal(read([[curve, payMint, "60", "0"]]), null);
+  assert.equal(
+    read([
+      [curve, mint, "400", "0"],
+      [curve, payMint, "60", "0"],
+      [pool, mint, "0", "400"],
+      [pool, payMint, "0", "60"],
+    ]),
+    null,
+  );
+  assert.equal(
+    read(
+      [
+        [curve, mint, "900", "400"],
+        [curve, payMint, "10", "60"],
+      ],
+      { failed: true },
+    ),
+    null,
+  );
+});
+
+test("candles run oldest to newest and join up", () => {
+  const trade = (at: number, paid: string): Trade => ({
+    signature: String(at),
+    at,
+    buy: true,
+    wallet: "",
+    coins: "1000000",
+    paid,
+  });
+  // One coin for 1, 3 and 2 units of a six-decimal token, newest first.
+  const candles = toCandles(
+    [trade(130, "2000000"), trade(50, "3000000"), trade(10, "1000000")],
+    6,
+    6,
+  );
+  assert.deepEqual(candles, [
+    { time: 0, open: 1e9, high: 3e9, low: 1e9, close: 3e9 },
+    { time: 120, open: 3e9, high: 3e9, low: 2e9, close: 2e9 },
+  ]);
+  assert.deepEqual(toCandles([], 6, 6), []);
+});
+
+test("a throttled read keeps the trades already read", async () => {
+  const mint = Keypair.generate().publicKey,
+    curve = deriveDbcPoolAuthority().toBase58();
+  const balances = (coins: string, paid: string) =>
+    [
+      [mint.toBase58(), coins],
+      [NATIVE_MINT.toBase58(), paid],
+    ].map(([token, amount]) => ({
+      owner: curve,
+      mint: token,
+      uiTokenAmount: { amount },
+    }));
+  const connectionFailingAt = (failing: number) => {
+    let requests = 0;
+    return {
+      getSignaturesForAddress: async () =>
+        [3, 2, 1].map((slot) => ({ signature: `s${slot}`, slot, err: null })),
+      getTransaction: async () => {
+        requests += 1;
+        if (requests === failing) throw new Error("429");
+        return {
+          blockTime: 100,
+          meta: {
+            err: null,
+            preTokenBalances: balances("9", "1"),
+            postTokenBalances: balances("4", "6"),
+          },
+          transaction: { message: { staticAccountKeys: [mint] } },
+        };
+      },
+    } as unknown as Connection;
+  };
+  const market = {
+    mint: mint.toBase58(),
+    payMint: NATIVE_MINT.toBase58(),
+    pools: [mint],
+  };
+  const partial = await readTrades(connectionFailingAt(2), market);
+  assert.deepEqual(
+    partial.trades.map(({ signature }) => signature),
+    ["s3"],
+  );
+  assert.equal(partial.loading, true);
+  await assert.rejects(readTrades(connectionFailingAt(1), market), /429/);
+  assert.equal(
+    (await readTrades(connectionFailingAt(0), market)).trades.length,
+    3,
   );
 });

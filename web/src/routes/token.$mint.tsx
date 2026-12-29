@@ -5,6 +5,7 @@ import { AddressLink, dateTime } from "../components";
 import { readRaise, type Raise } from "../raise/chain";
 import { lockSummary, progressPct, stageLabels } from "../raise/display";
 import { RaiseActions } from "../raise/actions";
+import { PriceChart, TradeTable, useTrades } from "../raise/activity";
 import { TradePanel } from "../trade";
 import { supplyPercentage } from "../ux";
 
@@ -38,12 +39,13 @@ function Token() {
         </button>
       </div>
     );
-  return <RaiseView raise={query.data} />;
+  return <RaiseView key={query.data.mint} raise={query.data} />;
 }
 
 function RaiseView({ raise }: { raise: Raise }) {
   const { symbol: unit, decimals } = raise.payment;
   const progress = progressPct(raise);
+  const trades = useTrades(raise);
   const money = (value: bigint) => `${formatUnits(value, decimals)} ${unit}`;
   return (
     <div className="token-detail-page">
@@ -74,9 +76,7 @@ function RaiseView({ raise }: { raise: Raise }) {
             <dd>{raise.sharePct}%</dd>
           </div>
           <div>
-            <dt>
-              {raise.stage === "trading" ? "Market cap at goal" : "Market cap"}
-            </dt>
+            <dt>Market cap</dt>
             <dd>
               {raise.marketCap.toLocaleString("en", {
                 maximumFractionDigits: 2,
@@ -110,6 +110,7 @@ function RaiseView({ raise }: { raise: Raise }) {
               Creator: <AddressLink address={raise.creator} />
             </p>
           </section>
+          <PriceChart raise={raise} trades={trades} />
           <section className="analytics-panel">
             <h2>Terms fixed at launch</h2>
             <dl className="analytics-fees">
@@ -166,6 +167,7 @@ function RaiseView({ raise }: { raise: Raise }) {
               )}
             </p>
           </section>
+          <TradeTable raise={raise} trades={trades} />
         </div>
         <aside className="trade-stack">
           <TradePanel raise={raise} />

@@ -12,8 +12,13 @@ import {
   type PoolConfig,
   type VirtualPool,
 } from "@meteora-ag/dynamic-bonding-curve-sdk";
-import { CpAmm, SwapMode as PoolSwapMode } from "@meteora-ag/cp-amm-sdk";
-import { TOKEN_PROGRAM_ID } from "@solana/spl-token";
+import {
+  CP_AMM_PROGRAM_ID,
+  CpAmm,
+  SwapMode as PoolSwapMode,
+  type PoolState,
+} from "@meteora-ag/cp-amm-sdk";
+import { AccountLayout, TOKEN_PROGRAM_ID } from "@solana/spl-token";
 import {
   Keypair,
   PublicKey,
@@ -137,6 +142,7 @@ async function toRaise(
   { poolState: pool }: VirtualPool,
   config: PoolConfig,
   metadata: Uint8Array | undefined,
+  poolPrice: BN | undefined,
 ): Promise<Raise> {
   const payment = paymentToken(config.quoteMint.toBase58())!;
   const token = metadata
@@ -159,7 +165,7 @@ async function toRaise(
     raised: reserve < goal ? reserve : goal,
     marketCap:
       getPriceFromSqrtPrice(
-        pool.sqrtPrice,
+        poolPrice ?? pool.sqrtPrice,
         TOKEN_DECIMALS,
         payment.decimals,
       ).toNumber() * TOTAL_SUPPLY,
@@ -174,13 +180,15 @@ async function toRaise(
     unlockAt: finished ? finished + lockSeconds : null,
     launchedAt: Number(pool.activationPoint),
     stage: stageOf(pool, config),
-    tradingPool: deriveDammV2PoolAddress(
-      DAMM_V2_MIGRATION_FEE_ADDRESS[MigrationFeeOption.FixedBps100],
-      pool.baseMint,
-      config.quoteMint,
-    ).toBase58(),
+    tradingPool: tradingPoolOf(pool, config).toBase58(),
   };
 }
+const tradingPoolOf = (pool: VirtualPool["poolState"], config: PoolConfig) =>
+  deriveDammV2PoolAddress(
+    DAMM_V2_MIGRATION_FEE_ADDRESS[MigrationFeeOption.FixedBps100],
+    pool.baseMint,
+    config.quoteMint,
+  );
 /** Account names and layouts come from Meteora's published interface. */
 const dbc = createDbcProgram(connection, "confirmed");
 const ACCOUNTS_PER_CALL = 100;
@@ -292,14 +300,32 @@ async function readAccounts(addresses: PublicKey[]) {
     );
   return accounts;
 }
+function poolPrice(account: AccountInfo<Uint8Array> | null) {
+  if (!account?.owner.equals(CP_AMM_PROGRAM_ID)) return undefined;
+  return amm._program.coder.accounts.decode<PoolState>(
+    "pool",
+    Buffer.from(account.data),
+  ).sqrtPrice;
+}
 type Found = { address: PublicKey; pool: VirtualPool; config: PoolConfig };
 async function withMetadata(found: Found[]) {
   const accounts = await readAccounts(
-    found.map(({ pool }) => metadataAddress(pool.poolState.baseMint)),
+    found.flatMap(({ pool: { poolState }, config }) => [
+      metadataAddress(poolState.baseMint),
+      tradingPoolOf(poolState, config),
+    ]),
   );
   return Promise.all(
     found.map(({ address, pool, config }, index) =>
-      toRaise(address, pool, config, accounts[index]?.data),
+      toRaise(
+        address,
+        pool,
+        config,
+        accounts[index * 2]?.data,
+        pool.poolState.isMigrated
+          ? poolPrice(accounts[index * 2 + 1])
+          : undefined,
+      ),
     ),
   );
 }
@@ -333,6 +359,18 @@ export async function readRaise(mint: string): Promise<Raise | null> {
   const launch =
     knownLaunches().find(isMint) ?? (await findLaunches()).find(isMint);
   return launch ? ((await readAll([launch]))[0] ?? null) : null;
+}
+
+/** Coins this wallet can spend, by coin address. */
+export async function readHoldings(owner: PublicKey) {
+  const { value } = await connection.getTokenAccountsByOwner(owner, {
+    programId: TOKEN_PROGRAM_ID,
+  });
+  return value.reduce((holdings, { account }) => {
+    const { mint, amount } = AccountLayout.decode(account.data);
+    const key = mint.toBase58();
+    return holdings.set(key, (holdings.get(key) ?? 0n) + amount);
+  }, new Map<string, bigint>());
 }
 
 export async function launchRaise(

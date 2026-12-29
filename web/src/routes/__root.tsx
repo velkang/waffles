@@ -58,6 +58,7 @@ function Shell() {
           </Link>
           <nav aria-label="Main navigation">
             <Link to="/">Explore</Link>
+            <Link to="/portfolio">Portfolio</Link>
           </nav>
           <div className="market-header-actions">
             <ThemeToggle />

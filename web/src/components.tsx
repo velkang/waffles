@@ -1,7 +1,4 @@
-import { formatUnits } from "@waffles/shared/solana";
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { request } from "./api";
 import { transactionLabels, type TransactionPhase } from "./transaction-status";
 export function TransactionNotice({
   error,
@@ -111,66 +108,6 @@ export function Upload({ onUploaded }: { onUploaded: (url: string) => void }) {
       />
       {busy && <p role="status">Uploading image…</p>}
       {error && <p role="alert">{error}</p>}
-    </div>
-  );
-}
-
-export function CreatorEarnings({ mint }: { mint: string }) {
-  const balances = useQuery({
-    queryKey: ["creator-earnings", mint],
-    queryFn: () =>
-      request<{
-        directSol: string;
-        lockedSol: string;
-        buybackSol: string;
-        custodyConsistent: boolean;
-      }>(`/v1/creator-earnings/${mint}`),
-    refetchInterval: 30_000,
-    retry: false,
-  });
-  if (balances.isError && !balances.data)
-    return (
-      <div role="alert">
-        <p>Funded creator balances are unavailable.</p>
-        <button
-          className="market-button"
-          onClick={() => void balances.refetch()}
-        >
-          Retry earnings
-        </button>
-      </div>
-    );
-  if (balances.data?.custodyConsistent === false)
-    return (
-      <p role="alert">
-        Market custody does not reconcile. Trading should wait for operator
-        review.
-      </p>
-    );
-  return (
-    <div aria-busy={balances.isPending}>
-      {balances.isPending && (
-        <p className="ux-muted-note" role="status">
-          Loading funded creator balances…
-        </p>
-      )}
-      {balances.isError && (
-        <p className="ux-muted-note" role="alert">
-          Creator balances couldn’t refresh. Showing the last loaded amounts.
-        </p>
-      )}
-      <dl className="analytics-fees">
-        {[
-          ["Direct earnings", balances.data?.directSol],
-          ["Locked earnings", balances.data?.lockedSol],
-          ["Buyback allocation", balances.data?.buybackSol],
-        ].map(([label, value]) => (
-          <div key={label}>
-            <dt>{label} · funded</dt>
-            <dd>{value === undefined ? "—" : formatUnits(value)} SOL</dd>
-          </div>
-        ))}
-      </dl>
     </div>
   );
 }
