@@ -48,3 +48,4 @@ docs
 !.dev.vars.example
 .pnpm-store
 .tanstack
+.claude
