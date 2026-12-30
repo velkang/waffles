@@ -44,22 +44,21 @@ function Explore() {
       <section className="discover-intro" aria-labelledby="explore-title">
         <div className="discover-welcome">
           <h1 id="explore-title">
-            Raise for a goal.
-            <br />
-            <span>Show the terms first.</span>
+            What if your group chat <br />{" "}
+            <span>could fund a waffle truck?</span>
           </h1>
           <p>
-            Launch a coin to fund something real. Your goal, your share and your
-            locked tokens are fixed before anyone buys.
+            Launch a coin to fund a shared goal. Everyone can check the terms on
+            Solana before buying.
           </p>
           <div className="discover-intro-actions">
             <Link to="/create" className="market-primary">
-              Start a raise <DiscoveryIcon name="arrow" />
+              Try a raise <DiscoveryIcon name="arrow" />
             </Link>
           </div>
           <p className="discover-network-note">
-            <DiscoveryIcon name="layers" /> Launches and trading pools run on
-            Meteora.
+            <DiscoveryIcon name="layers" /> Built on Meteora’s Dynamic Bonding
+            Curve and DAMM v2.
           </p>
         </div>
         <div className="waffle-hero-art">

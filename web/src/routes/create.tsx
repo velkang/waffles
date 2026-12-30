@@ -5,10 +5,10 @@ import { TransactionNotice, Upload } from "../components";
 import { request } from "../api";
 import { launchRaise } from "../raise/chain";
 import {
+  LAUNCH_TOKENS,
   MAX_LOCK_DAYS,
   MAX_LOCK_PCT,
   MAX_SHARE_PCT,
-  PAYMENT_TOKENS,
   checkLabel,
   parseTerms,
   paymentToken,
@@ -30,7 +30,7 @@ function Create() {
   });
   const [form, setForm] = useState({
     goal: "",
-    payWith: PAYMENT_TOKENS[0].mint,
+    payWith: LAUNCH_TOKENS[0].mint,
     sharePct: "20",
     lockPct: "5",
     lockDays: "30",
@@ -75,21 +75,21 @@ function Create() {
     <div className="market-page create-page">
       <div className="market-heading">
         <div>
-          <h1>Start a raise.</h1>
-          <p>Say what it’s for. Fix your terms. Then let people back it.</p>
+          <h1>Try a raise.</h1>
+          <p>Launch a coin to fund a shared goal, on Solana devnet.</p>
         </div>
       </div>
       <form onSubmit={submit} className="create-form creation-wizard">
         <fieldset className="form-main" disabled={tx.pending}>
           <section className="form-section">
-            <h2>What are you raising for?</h2>
+            <h2>What’s the shared goal?</h2>
             <div className="field-pair">
               <label className="field">
                 Name
                 <input
                   required
                   maxLength={32}
-                  placeholder="e.g. Night Market Film"
+                  placeholder="e.g. Waffle Truck"
                   value={coin.name}
                   onChange={(e) => setCoin({ ...coin, name: e.target.value })}
                 />
@@ -99,7 +99,7 @@ function Create() {
                 <input
                   required
                   maxLength={10}
-                  placeholder="e.g. FILM"
+                  placeholder="e.g. TRUCK"
                   value={coin.symbol}
                   onChange={(e) =>
                     setCoin({ ...coin, symbol: e.target.value.toUpperCase() })
@@ -127,7 +127,10 @@ function Create() {
           </section>
           <section className="form-section">
             <h2>Your terms</h2>
-            <p>These are public and can’t be changed after launch.</p>
+            <p>
+              Everyone can check these on Solana before buying. They can’t be
+              changed after launch.
+            </p>
             <div className="field-pair">
               <label className="field">
                 Goal
@@ -140,14 +143,14 @@ function Create() {
                 />
               </label>
               <label className="field">
-                People pay with
+                Backers pay with{" "}
                 <select
                   value={form.payWith}
                   onChange={(e) =>
                     setForm({ ...form, payWith: e.target.value })
                   }
                 >
-                  {PAYMENT_TOKENS.map((token) => (
+                  {LAUNCH_TOKENS.map((token) => (
                     <option key={token.mint} value={token.mint}>
                       {token.label}
                     </option>
@@ -156,7 +159,7 @@ function Create() {
               </label>
             </div>
             <label className="field">
-              Your share of the raise, %
+              What you can claim if the raise succeeds, %
               <input
                 required
                 type="number"
@@ -169,7 +172,7 @@ function Create() {
             </label>
             <div className="field-pair">
               <label className="field">
-                Your locked coins, % of supply
+                Tokens you commit to locking, % of supply
                 <input
                   required
                   type="number"
@@ -237,15 +240,15 @@ function Create() {
               <dd>{amount(goal)}</dd>
             </div>
             <div>
-              <dt>You receive at the goal</dt>
+              <dt>You can claim if it succeeds</dt>
               <dd>{amount(share)}</dd>
             </div>
             <div>
-              <dt>Goes to the trading pool</dt>
+              <dt>Goes to the DAMM v2 pool</dt>
               <dd>about {amount(goal - share)}</dd>
             </div>
             <div>
-              <dt>Your locked coins</dt>
+              <dt>Token lock</dt>
               <dd>
                 {Number(form.lockPct) > 0
                   ? `${form.lockPct}% for ${form.lockDays || "?"} days`
@@ -258,8 +261,9 @@ function Create() {
             </div>
           </dl>
           <p className="ux-muted-note">
-            Meteora’s program enforces these terms. There are no refunds once
-            the goal is met. Network costs are extra.
+            Backers can buy and sell on Meteora’s Dynamic Bonding Curve until
+            the goal is met. Then the coin can move into a DAMM v2 trading pool
+            with the initial liquidity locked. Network costs are extra.
           </p>
         </aside>
       </form>

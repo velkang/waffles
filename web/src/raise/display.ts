@@ -18,5 +18,5 @@ export function lockSummary(
 ) {
   if (raise.lockedTokens <= 0n) return "No creator tokens locked";
   const days = Math.round(raise.lockSeconds / DAY);
-  return `${supplyPercentage(raise.lockedTokens, SUPPLY)} of supply locked for ${days} ${days === 1 ? "day" : "days"} after the goal`;
+  return `${supplyPercentage(raise.lockedTokens, SUPPLY)} of token supply locked for ${days} ${days === 1 ? "day" : "days"} after the goal`;
 }

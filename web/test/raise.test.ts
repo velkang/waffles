@@ -18,6 +18,8 @@ import {
   vaultsOf,
   type Trade,
 } from "../src/raise/trades";
+import { mockTokenTransaction } from "../src/raise/mock-tokens";
+import worker from "../worker";
 
 const form = {
   goal: "50",
@@ -147,7 +149,7 @@ test("progress and locks read plainly", () => {
   assert.equal(progressPct({ raised: 1n, goal: 3n }), 33.33);
   assert.equal(
     lockSummary({ lockedTokens: 50_000_000_000_000n, lockSeconds: 86_400 }),
-    "5% of supply locked for 1 day after the goal",
+    "5% of token supply locked for 1 day after the goal",
   );
   assert.equal(
     lockSummary({ lockedTokens: 0n, lockSeconds: 0 }),
@@ -319,4 +321,39 @@ test("a throttled read keeps the trades already read", async () => {
     (await readTrades(connectionFailingAt(0), market)).trades.length,
     3,
   );
+});
+
+test("the Worker only approves the mock token transaction it builds", async () => {
+  const [owner, mint, minter, blockhash] = Array.from({ length: 4 }, () =>
+    Keypair.generate(),
+  );
+  const ask = async (body: object) =>
+    worker.fetch(
+      new Request("https://waffles.test/v1/mock-tokens", {
+        method: "POST",
+        body: JSON.stringify(body),
+      }) as never,
+      {
+        UPLOAD_LIMIT: { limit: async () => ({ success: true }) },
+        MOCK_MINT_KEY: JSON.stringify([...minter.secretKey]),
+      } as never,
+      {} as never,
+    );
+  const address = (key: Keypair) => key.publicKey.toBase58();
+  const transaction = mockTokenTransaction(
+    owner.publicKey,
+    mint.publicKey,
+    minter.publicKey,
+    address(blockhash),
+  );
+  const response = await ask({
+    owner: address(owner),
+    mint: address(mint),
+    blockhash: address(blockhash),
+  });
+  const { signature } = (await response.json()) as { signature: number[] };
+  transaction.addSignature(minter.publicKey, Buffer.from(signature));
+  transaction.partialSign(owner);
+  assert.equal(transaction.verifySignatures(), true);
+  assert.equal((await ask({ owner: "nonsense" })).status, 400);
 });

@@ -72,7 +72,7 @@ function RaiseView({ raise }: { raise: Raise }) {
             <dd>{money(raise.goal)}</dd>
           </div>
           <div>
-            <dt>Creator’s share</dt>
+            <dt>Creator can claim</dt>
             <dd>{raise.sharePct}%</dd>
           </div>
           <div>
@@ -115,21 +115,21 @@ function RaiseView({ raise }: { raise: Raise }) {
             <h2>Terms fixed at launch</h2>
             <dl className="analytics-fees">
               <div>
-                <dt>Creator receives at the goal</dt>
+                <dt>Creator can claim if it succeeds</dt>
                 <dd>
                   {money(raise.shareAmount)} ({raise.sharePct}%)
                 </dd>
               </div>
               <div>
-                <dt>Goes to the trading pool</dt>
+                <dt>Goes to the DAMM v2 pool</dt>
                 <dd>about {money(raise.goal - raise.shareAmount)}</dd>
               </div>
               <div>
-                <dt>Pool liquidity</dt>
+                <dt>Initial liquidity</dt>
                 <dd>Locked permanently</dd>
               </div>
               <div>
-                <dt>Creator’s coins</dt>
+                <dt>Creator’s token lock</dt>
                 <dd>
                   {raise.lockedTokens > 0n
                     ? `${formatUnits(raise.lockedTokens, 6, 0)} ${raise.symbol} (${supplyPercentage(raise.lockedTokens, SUPPLY)})`
@@ -137,7 +137,7 @@ function RaiseView({ raise }: { raise: Raise }) {
                 </dd>
               </div>
               <div>
-                <dt>Creator’s coins unlock</dt>
+                <dt>Token lock ends</dt>
                 <dd>
                   {raise.lockedTokens <= 0n
                     ? "Not applicable"
@@ -147,15 +147,16 @@ function RaiseView({ raise }: { raise: Raise }) {
                 </dd>
               </div>
               <div>
-                <dt>Creator’s share paid</dt>
+                <dt>Creator has claimed</dt>
                 <dd>{raise.sharePaid ? "Yes" : "Not yet"}</dd>
               </div>
             </dl>
             <p className="market-footnote">
-              Read from Meteora’s launch account on Solana. You can sell back at
-              the current price until the goal is met. After that you can only
-              sell in the trading pool, and the price can fall. The creator can
-              still buy coins like anyone else.
+              Read from Solana, so you can check these terms before buying.
+              Backers can buy and sell on Meteora’s Dynamic Bonding Curve until
+              the goal is met. Then the coin can move into a DAMM v2 trading
+              pool. Prices can fall, and the creator can buy coins like anyone
+              else.
             </p>
             <p>
               Launch account: <AddressLink address={raise.pool} />

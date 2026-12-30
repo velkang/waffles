@@ -64,7 +64,7 @@ function Shell() {
           <div className="market-header-actions">
             <ThemeToggle />
             <Link to="/create" className="market-button">
-              Start a raise
+              Try a raise{" "}
             </Link>
             <button
               className="market-primary"
@@ -86,8 +86,8 @@ function Shell() {
         </div>
       </header>
       <div className="devnet-notice">
-        Solana {config.data?.network ?? "devnet"} · Test tokens only · Launches
-        run on Meteora
+        Solana {config.data?.network ?? "devnet"} · Test tokens only · Built on
+        Meteora
       </div>
       {open && (
         <section
@@ -142,8 +142,8 @@ function Shell() {
         <Outlet />
       </main>
       <footer className="app-footer">
-        Raises are not refundable once the goal is met, and prices can fall. The
-        terms shown are read from Solana.
+        Backers can buy and sell on the curve until the goal is met. There are
+        no refunds after that, and prices can fall.
       </footer>
     </>
   );

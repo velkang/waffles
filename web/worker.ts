@@ -1,8 +1,13 @@
+import { Keypair, PublicKey } from "@solana/web3.js";
+import { mockTokenTransaction } from "./src/raise/mock-tokens";
+
 interface Env {
   ASSETS: Fetcher;
   MEDIA: R2Bucket;
   UPLOAD_LIMIT: RateLimit;
   GENESIS_HASH: string;
+  /** Can only mint mock tokens. A JSON list of the key’s bytes. */
+  MOCK_MINT_KEY: string;
 }
 const MAX_IMAGE = 5 * 1024 * 1024;
 const MAX_JSON = 100_000;
@@ -131,6 +136,43 @@ async function draws(env: Env) {
   });
 }
 
+function mockMinter(env: Env) {
+  try {
+    return Keypair.fromSecretKey(
+      Uint8Array.from(JSON.parse(env.MOCK_MINT_KEY) as number[]),
+    );
+  } catch {
+    // The original error could quote part of the key, so it isn't logged.
+    throw new HttpError(503, "Mock tokens aren’t available right now.");
+  }
+}
+/** Approve one wallet's mock tokens. The wallet pays and sends it. */
+async function approveMockTokens(request: Request, env: Env) {
+  await limitUploads(request, env);
+  const data = await readJson(request);
+  const address = (field: string) => {
+    try {
+      return new PublicKey(String(data[field]));
+    } catch {
+      throw new HttpError(400, `Check the ${field} field`);
+    }
+  };
+  // A blockhash is 32 bytes written the same way as an address.
+  const [owner, mint, blockhash] = ["owner", "mint", "blockhash"].map(address);
+  const authority = mockMinter(env);
+  const transaction = mockTokenTransaction(
+    owner,
+    mint,
+    authority.publicKey,
+    blockhash.toBase58(),
+  );
+  transaction.partialSign(authority);
+  const signed = transaction.signatures.find(({ publicKey }) =>
+    publicKey.equals(authority.publicKey),
+  );
+  return json({ signature: [...signed!.signature!] });
+}
+
 async function route(request: Request, env: Env) {
   const { pathname } = new URL(request.url);
   if (request.method === "GET") {
@@ -148,6 +190,7 @@ async function route(request: Request, env: Env) {
   if (request.method === "POST") {
     if (pathname === "/v1/uploads") return uploadImage(request, env);
     if (pathname === "/v1/metadata") return saveMetadata(request, env);
+    if (pathname === "/v1/mock-tokens") return approveMockTokens(request, env);
   }
   if (pathname.startsWith("/v1/")) throw new HttpError(404, "Not found");
   return env.ASSETS.fetch(request);

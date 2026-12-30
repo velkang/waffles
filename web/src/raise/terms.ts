@@ -29,27 +29,45 @@ export interface PaymentToken {
   symbol: string;
   label: string;
   decimals: number;
+  /** Who can hand out more of a mock token. Missing for the first ones. */
+  minter?: string;
 }
-const testToken = (
+const MINTER = import.meta.env?.VITE_MOCK_MINT_AUTHORITY;
+const mockToken = (
   mint: string | undefined,
   symbol: string,
   label: string,
-): PaymentToken[] => (mint ? [{ mint, symbol, label, decimals: 6 }] : []);
+  minter?: string,
+): PaymentToken[] =>
+  mint ? [{ mint, symbol, label, decimals: 6, minter }] : [];
 
-/** What a raise can be priced in. Test tokens have no real asset behind them. */
+/** What a raise can be priced in. Mock tokens have no real asset behind them. */
 export const PAYMENT_TOKENS: PaymentToken[] = [
   { mint: NATIVE_MINT.toBase58(), symbol: "SOL", label: "SOL", decimals: 9 },
-  ...testToken(
-    import.meta.env?.VITE_TEST_STOCK_MINT,
-    "tSTOCK",
-    "Test stock token",
+  ...mockToken(
+    import.meta.env?.VITE_MOCK_STOCK_MINT,
+    "mSTOCK",
+    "Mock stock token",
+    MINTER,
   ),
-  ...testToken(
+  ...mockToken(
+    import.meta.env?.VITE_MOCK_COLLECTIBLE_MINT,
+    "mCARD",
+    "Mock collectible token",
+    MINTER,
+  ),
+  // The first mock tokens can't be handed out, but older raises use them.
+  ...mockToken(import.meta.env?.VITE_TEST_STOCK_MINT, "tSTOCK", "Old stock"),
+  ...mockToken(
     import.meta.env?.VITE_TEST_COLLECTIBLE_MINT,
     "tCARD",
-    "Test collectible token",
+    "Old card",
   ),
 ];
+/** What a new raise can use: SOL, and mock tokens visitors can get. */
+export const LAUNCH_TOKENS = PAYMENT_TOKENS.filter(
+  ({ mint, minter }) => minter || mint === NATIVE_MINT.toBase58(),
+);
 export const paymentToken = (mint: string) =>
   PAYMENT_TOKENS.find((token) => token.mint === mint);
 

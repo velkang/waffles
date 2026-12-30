@@ -18,7 +18,11 @@ import {
   SwapMode as PoolSwapMode,
   type PoolState,
 } from "@meteora-ag/cp-amm-sdk";
-import { AccountLayout, TOKEN_PROGRAM_ID } from "@solana/spl-token";
+import {
+  AccountLayout,
+  TOKEN_PROGRAM_ID,
+  getAssociatedTokenAddressSync,
+} from "@solana/spl-token";
 import {
   Keypair,
   PublicKey,
@@ -27,7 +31,9 @@ import {
   type Transaction,
 } from "@solana/web3.js";
 import { BN } from "@waffles/shared/client";
+import { request } from "../api";
 import { connection } from "../wallet";
+import { mockTokenTransaction } from "./mock-tokens";
 import {
   PAYMENT_TOKENS,
   TOKEN_DECIMALS,
@@ -214,7 +220,9 @@ interface Launch {
 }
 /** Every checked transaction, with null for those that launched nothing. */
 type History = Map<string, Launch | null>;
-const storageKey = () => `waffles-launch-history:${platform().toBase58()}`;
+// Raise the version when payment tokens are added: launches priced in a token
+// the site didn't know yet were remembered as "launched nothing".
+const storageKey = () => `waffles-launch-history-v2:${platform().toBase58()}`;
 let history: History | undefined;
 function launchHistory(): History {
   if (history) return history;
@@ -500,6 +508,35 @@ export async function trade(
       referralTokenAccount: null,
     }),
     signers: [],
+  };
+}
+
+/** Mock tokens for a wallet that has no account for them yet. Waffles' Worker approves the mint. */
+export async function getMockTokens(owner: PublicKey, token: PaymentToken) {
+  const mint = new PublicKey(token.mint);
+  if (
+    await connection.getAccountInfo(getAssociatedTokenAddressSync(mint, owner))
+  )
+    throw new Error(`This wallet has already had its ${token.symbol}.`);
+  const minter = new PublicKey(token.minter!);
+  const transaction = mockTokenTransaction(owner, mint, minter);
+  return {
+    transaction,
+    signers: [],
+    cosign: async () => {
+      const { signature } = await request<{ signature: number[] }>(
+        "/v1/mock-tokens",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            owner: owner.toBase58(),
+            mint: token.mint,
+            blockhash: transaction.recentBlockhash,
+          }),
+        },
+      );
+      transaction.addSignature(minter, Buffer.from(signature));
+    },
   };
 }
 

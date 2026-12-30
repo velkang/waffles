@@ -71,10 +71,11 @@ function Raffle() {
     <div className="market-page rewards-page">
       <div className="market-heading">
         <div>
-          <h1>A little extra on top.</h1>
+          <h1>Weekly raffles for backers.</h1>
           <p>
-            Back a raise, earn tickets, and share the weekly pot. On devnet a
-            week lasts {WEEK_LABEL}, so you can see a whole draw.
+            Funded by a share of Waffles’ trading fees. Back a raise to earn
+            tickets. On devnet a week lasts {WEEK_LABEL}, so you can see a whole
+            draw.
           </p>
         </div>
         <img
@@ -175,7 +176,7 @@ function Tickets({
           ? entries
             ? mine.toLocaleString("en")
             : "—"
-          : "Join the weekly mix."}
+          : "Back a raise, earn tickets."}
         {address && <span>tickets so far this week</span>}
       </div>
       {address ? (
@@ -275,10 +276,10 @@ function Rules() {
       <ul>
         <li>
           Every 0.01 SOL you put into a raise earns one ticket. For raises
-          priced in a test token, every 1 token earns one.
+          priced in a mock token, every 1 token earns one.
         </li>
         <li>
-          Selling back from the same wallet in the same week takes those tickets
+          Selling from the same wallet in the same week takes those tickets
           away.
         </li>
         <li>

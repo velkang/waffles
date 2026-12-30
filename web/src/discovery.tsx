@@ -85,7 +85,7 @@ export function RaiseCard({ raise }: { raise: Raise }) {
           <dd>{formatUnits(raise.goal, decimals)}</dd>
         </div>
         <div>
-          <dt>Creator’s share</dt>
+          <dt>Creator can claim</dt>
           <dd>{raise.sharePct}%</dd>
         </div>
       </dl>

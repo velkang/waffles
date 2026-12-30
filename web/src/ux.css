@@ -657,3 +657,11 @@
     gap: 12px;
   }
 }
+.mock-tokens {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0.75rem 0 1rem;
+  padding: 1rem;
+  border: 1px solid var(--border-main);
+  border-radius: 1rem;
+}

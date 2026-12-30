@@ -79,6 +79,7 @@ CARGO_PROFILE_RELEASE_OPT_LEVEL=z cargo-build-sbf --arch v3 --tools-version v1.5
 The public site is https://waffles-web.velikanghost.workers.dev.
 Deploy the API, jobs, and web Workers using their existing Wrangler configurations.
 Supply RPC and signing credentials through Worker secrets, never plaintext variables.
+The web Worker needs `MOCK_MINT_KEY`, which lets visitors claim mock tokens.
 
 With GitHub integration enabled, pushes to the configured production branch
 trigger builds for each connected Worker. Check all three Workers' Builds pages

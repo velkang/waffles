@@ -20,7 +20,7 @@ export const weekBounds = (week: number) => epochBounds(week, RAFFLE_WEEK);
 
 export const TICKET_CAP = 1_000;
 export const MAX_WINNERS = 3;
-/** What one ticket costs in raw units: 0.01 SOL, or 1 of a test token. */
+/** What one ticket costs in raw units: 0.01 SOL, or 1 of a mock token. */
 export const ticketPrice = (mint: string) => {
   const token = PAYMENT_TOKENS.find((entry) => entry.mint === mint);
   if (!token) return undefined;

@@ -4,8 +4,9 @@ import { PublicKey } from "@solana/web3.js";
 import { NATIVE_MINT, getAssociatedTokenAddressSync } from "@solana/spl-token";
 import { formatUnits, parseUnits } from "@waffles/shared/solana";
 import { TransactionNotice } from "./components";
-import { quoteTrade, trade, type Raise } from "./raise/chain";
-import { TOKEN_DECIMALS } from "./raise/terms";
+import { getMockTokens, quoteTrade, trade, type Raise } from "./raise/chain";
+import { MOCK_AMOUNT } from "./raise/mock-tokens";
+import { TOKEN_DECIMALS, type PaymentToken } from "./raise/terms";
 import { useTransaction } from "./transaction";
 import { connection, useWallet } from "./wallet";
 
@@ -19,6 +20,40 @@ async function balanceOf(owner: PublicKey, mint: PublicKey) {
     "confirmed",
   );
   return BigInt(value.amount);
+}
+
+/** Lets a visitor with no mock tokens try a raise priced in them. */
+function MockTokens({ token }: { token: PaymentToken }) {
+  const tx = useTransaction();
+  if (!token.minter)
+    return (
+      <p className="ux-muted-note">
+        This older raise uses {token.symbol}, which we no longer give out. Try a
+        newer raise.
+      </p>
+    );
+  return (
+    <div className="mock-tokens">
+      <p>
+        You need mock tokens to back this raise. They’re free, have no value,
+        and each wallet can get them once. Your wallet pays a small devnet SOL
+        cost.
+      </p>
+      <button
+        className="market-button"
+        type="button"
+        disabled={tx.pending}
+        onClick={() => void tx.run((owner) => getMockTokens(owner, token))}
+      >
+        {tx.pending ? tx.label : `Get ${MOCK_AMOUNT} ${token.symbol}`}
+      </button>
+      {tx.error && (
+        <p role="alert" className="form-error">
+          {tx.error}
+        </p>
+      )}
+    </div>
+  );
 }
 
 export function TradePanel({ raise }: { raise: Raise }) {
@@ -111,11 +146,7 @@ export function TradePanel({ raise }: { raise: Raise }) {
                     setError("");
                   }}
                 >
-                  {side
-                    ? "Buy"
-                    : raise.stage === "raising"
-                      ? "Sell back"
-                      : "Sell"}
+                  {side ? "Buy" : "Sell"}
                 </button>
               ))}
             </div>
@@ -140,6 +171,11 @@ export function TradePanel({ raise }: { raise: Raise }) {
                     ? "Balance unavailable"
                     : `Balance: ${formatUnits(balance.data, from.decimals)} ${from.symbol}`}
             </p>
+            {buy &&
+              balance.data === 0n &&
+              payMint !== NATIVE_MINT.toBase58() && (
+                <MockTokens token={raise.payment} />
+              )}
             {!buy && balance.data !== undefined && (
               <div
                 className="quick-amounts"

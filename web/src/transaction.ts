@@ -15,7 +15,14 @@ export function useTransaction() {
   const send = (input: TxAction) =>
     submit((owner) => buildTransaction(connection, owner, input));
   /** Send a transaction built elsewhere, adding its fee payer and signatures. */
-  const run = <T extends { transaction: Transaction; signers: Signer[] }>(
+  const run = <
+    T extends {
+      transaction: Transaction;
+      signers: Signer[];
+      /** Adds a signature from elsewhere, once the blockhash is set. */
+      cosign?: () => Promise<void>;
+    },
+  >(
     build: (owner: PublicKey) => Promise<T>,
   ) =>
     submit(async (owner) => {
@@ -25,6 +32,7 @@ export function useTransaction() {
       built.transaction.recentBlockhash = latest.blockhash;
       built.transaction.lastValidBlockHeight = latest.lastValidBlockHeight;
       if (built.signers.length) built.transaction.partialSign(...built.signers);
+      await built.cosign?.();
       return { ...built, lastValidBlockHeight: latest.lastValidBlockHeight };
     });
   async function submit<

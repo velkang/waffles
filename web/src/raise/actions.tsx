@@ -64,8 +64,8 @@ export function RaiseActions({ raise }: { raise: Raise }) {
           <h2>Goal met. Finish the raise</h2>
           <p>
             {needsLock
-              ? "Step 1 of 2: lock the creator’s coins. "
-              : "Last step: open the trading pool. "}
+              ? "Step 1 of 2: lock the creator’s tokens. "
+              : "Last step: move the coin into its DAMM v2 trading pool. "}
             Anyone can do this. You only pay network costs.
           </p>
           <button
@@ -86,7 +86,7 @@ export function RaiseActions({ raise }: { raise: Raise }) {
               : !wallet.account
                 ? "Connect wallet"
                 : needsLock
-                  ? "Lock creator’s coins"
+                  ? "Lock creator’s tokens"
                   : "Open trading pool"}
           </button>
         </>
@@ -95,7 +95,7 @@ export function RaiseActions({ raise }: { raise: Raise }) {
         <>
           <h2>Your raise</h2>
           {raise.stage === "raising" && (
-            <p>Your {raise.sharePct}% share unlocks when the goal is met.</p>
+            <p>You can claim your {raise.sharePct}% if the raise succeeds.</p>
           )}
           {raise.sharePaid && <p>Your share has been paid.</p>}
           <CreatorPayouts raise={raise} tx={tx} />

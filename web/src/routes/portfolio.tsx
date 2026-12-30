@@ -58,7 +58,7 @@ function Stack({ address }: { address: string }) {
       <div className="market-heading dashboard-heading">
         <div>
           <h1>Your Waffle stack.</h1>
-          <p>The coins you hold and the raises you started.</p>
+          <p>The coins you’ve backed and the raises you launched.</p>
           <div className="portfolio-address">
             <AddressLink address={address} />
             <span>Solana devnet</span>
@@ -210,7 +210,7 @@ function Waiting({ created }: { created: Raise[] }) {
       </div>
       <p>Fees earned in a trading pool aren’t included yet.</p>
       <div className="next-unlock">
-        <span>Next coin unlock</span>
+        <span>Next token unlock</span>
         <strong>
           {next
             ? `${next.name}, about ${dateTime(next.unlockAt!)}`
@@ -227,7 +227,7 @@ function Created({ raises }: { raises: Raise[] }) {
     <section className="analytics-panel creator-hub" id="creator-hub">
       <div className="ux-panel-heading">
         <h2>Raises you started</h2>
-        <Link to="/create">Start a raise</Link>
+        <Link to="/create">Try a raise</Link>
       </div>
       <TransactionNotice
         error={tx.error}
@@ -274,7 +274,7 @@ function CreatedRaise({
           </dd>
         </div>
         <div>
-          <dt>Your share, {raise.sharePct}%</dt>
+          <dt>You can claim, {raise.sharePct}%</dt>
           <dd>
             {raise.sharePaid
               ? "Paid"
@@ -282,7 +282,7 @@ function CreatedRaise({
           </dd>
         </div>
         <div>
-          <dt>Your locked coins</dt>
+          <dt>Your token lock</dt>
           <dd>
             {raise.lockedTokens <= 0n || !raise.unlockAt
               ? lockSummary(raise)
