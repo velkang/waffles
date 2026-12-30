@@ -1,10 +1,10 @@
-import { derivePoolAuthority } from "@meteora-ag/cp-amm-sdk";
-import { deriveDbcPoolAuthority } from "@meteora-ag/dynamic-bonding-curve-sdk";
-import type {
-  Connection,
+import { deriveTokenVaultAddress } from "@meteora-ag/cp-amm-sdk";
+import { deriveDbcTokenVaultAddress } from "@meteora-ag/dynamic-bonding-curve-sdk";
+import {
   PublicKey,
-  TokenBalance,
-  VersionedTransactionResponse,
+  type Connection,
+  type TokenBalance,
+  type VersionedTransactionResponse,
 } from "@solana/web3.js";
 import { TOTAL_SUPPLY } from "./terms";
 
@@ -29,15 +29,29 @@ export interface Candle {
   low: number;
   close: number;
 }
-interface Market {
+export interface Market {
   mint: string;
   payMint: string;
   pools: PublicKey[];
 }
 
-const AUTHORITIES = [deriveDbcPoolAuthority(), derivePoolAuthority()].map(
-  String,
-);
+/**
+ * The accounts holding a pool's coins and payment. Every Meteora pool shares
+ * one owner, so trades must be read from these exact accounts.
+ */
+export function vaultsOf({ mint, payMint, pools }: Market) {
+  const [coin, payment] = [new PublicKey(mint), new PublicKey(payMint)];
+  return pools.flatMap((pool) => [
+    {
+      coins: deriveDbcTokenVaultAddress(pool, coin).toBase58(),
+      paid: deriveDbcTokenVaultAddress(pool, payment).toBase58(),
+    },
+    {
+      coins: deriveTokenVaultAddress(coin, pool).toBase58(),
+      paid: deriveTokenVaultAddress(payment, pool).toBase58(),
+    },
+  ]);
+}
 const HISTORY_LIMIT = 100;
 // Public devnet allows about ten transaction reads every ten seconds.
 const READS_PER_REFRESH = 7;
@@ -50,20 +64,26 @@ const REQUESTS_PER_REFRESH = 10;
 export function decodeTrade(
   signature: string,
   tx: VersionedTransactionResponse,
-  { mint, payMint }: Pick<Market, "mint" | "payMint">,
+  vaults: ReturnType<typeof vaultsOf>,
 ): Trade | null {
   if (!tx.meta || tx.meta.err || !tx.blockTime) return null;
-  const { preTokenBalances, postTokenBalances } = tx.meta;
-  const change = (owner: string, token: string) => {
-    const total = (balances: TokenBalance[] | null | undefined) =>
-      (balances ?? [])
-        .filter((entry) => entry.owner === owner && entry.mint === token)
-        .reduce((sum, entry) => sum + BigInt(entry.uiTokenAmount.amount), 0n);
-    return total(postTokenBalances) - total(preTokenBalances);
+  const { preTokenBalances, postTokenBalances, loadedAddresses } = tx.meta;
+  const accounts = [
+    ...tx.transaction.message.staticAccountKeys,
+    ...(loadedAddresses?.writable ?? []),
+    ...(loadedAddresses?.readonly ?? []),
+  ].map(String);
+  const change = (vault: string) => {
+    const amount = (balances: TokenBalance[] | null | undefined) =>
+      BigInt(
+        balances?.find((entry) => accounts[entry.accountIndex] === vault)
+          ?.uiTokenAmount.amount ?? 0,
+      );
+    return amount(postTokenBalances) - amount(preTokenBalances);
   };
-  for (const authority of AUTHORITIES) {
-    const coins = change(authority, mint),
-      paid = change(authority, payMint);
+  for (const vault of vaults) {
+    const coins = change(vault.coins),
+      paid = change(vault.paid);
     if (coins * paid >= 0n) continue;
     const buy = coins < 0n;
     return {
@@ -106,6 +126,7 @@ export async function readTrades(
         .map(({ signature }) => signature),
     ),
   ];
+  const vaults = vaultsOf(market);
   const saved = knownTrades(market.mint);
   const known: Known = new Map(
     signatures
@@ -123,7 +144,7 @@ export async function readTrades(
       });
       // Not readable yet: skip it now and ask again next time.
       if (!tx?.blockTime) continue;
-      known.set(signature, decodeTrade(signature, tx, market));
+      known.set(signature, decodeTrade(signature, tx, vaults));
       read += 1;
     } catch (error) {
       // Usually throttling. Keep what was read and carry on next time.

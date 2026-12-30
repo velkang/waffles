@@ -259,11 +259,14 @@ export function launchFrom(
         }
   return null;
 }
-async function findLaunches(): Promise<Launch[]> {
+/** `complete` refuses a partial list, for uses where a missing raise matters. */
+async function findLaunches(complete = false): Promise<Launch[]> {
   const known = launchHistory();
   const page = await connection.getSignaturesForAddress(platform(), {
     limit: HISTORY_PAGE,
   });
+  if (complete && page.length === HISTORY_PAGE)
+    throw new Error("There are more launches than can be read.");
   // Oldest first, so an interrupted visit resumes where it stopped.
   for (const { signature, err } of page.toReversed()) {
     if (known.has(signature)) continue;
@@ -271,6 +274,8 @@ async function findLaunches(): Promise<Launch[]> {
       remember(signature, null);
       continue;
     }
+    // The raffle script starts with no saved history, so it paces every read.
+    if (complete) await new Promise((resolve) => setTimeout(resolve, 1_200));
     const message = (
       await connection.getTransaction(signature, {
         commitment: "confirmed",
@@ -278,6 +283,8 @@ async function findLaunches(): Promise<Launch[]> {
       })
     )?.transaction.message;
     // Not readable yet: leave it for the next refresh.
+    if (!message && complete)
+      throw new Error("A launch isn’t readable yet. Try again soon.");
     if (!message) continue;
     const signers = message.header.numRequiredSignatures;
     remember(
@@ -354,6 +361,8 @@ export async function listRaises(): Promise<Raise[]> {
     (a, b) => b.launchedAt - a.launchedAt,
   );
 }
+/** Every raise, or an error if any can't be read. Used by the raffle. */
+export const listEveryRaise = async () => readAll(await findLaunches(true));
 export async function readRaise(mint: string): Promise<Raise | null> {
   const isMint = (launch: Launch) => launch.mint === mint;
   const launch =
@@ -545,5 +554,21 @@ export async function claimFees(
       maxQuoteAmount: U64_MAX,
     }),
     signers: [],
+  };
+}
+/** Waffles' own trading fees, claimed by the raffle script. */
+export async function claimPlatformFees(raise: Raise) {
+  const pool = await client.state.getPool(raise.pool);
+  const fees = big(pool?.poolState.partnerQuoteFee ?? 0);
+  if (!fees) return null;
+  return {
+    fees,
+    transaction: await client.partner.claimPartnerTradingFee({
+      feeClaimer: platform(),
+      payer: platform(),
+      pool: new PublicKey(raise.pool),
+      maxBaseAmount: new BN(0),
+      maxQuoteAmount: U64_MAX,
+    }),
   };
 }

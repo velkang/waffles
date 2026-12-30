@@ -11,9 +11,12 @@ export function supplyPercentage(
 }
 
 export function weekRemaining(end: number, now: number) {
-  const minutes = Math.max(0, Math.ceil((end * 1000 - now) / 60000));
-  if (!minutes) return "Week closed";
-  const days = Math.floor(minutes / 1440),
+  const seconds = Math.max(0, Math.ceil(end - now / 1000));
+  if (!seconds) return "Week closed";
+  if (seconds < 3600)
+    return `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, "0")}s`;
+  const minutes = Math.ceil(seconds / 60),
+    days = Math.floor(minutes / 1440),
     hours = Math.floor((minutes % 1440) / 60);
   return `${days ? `${days}d ` : ""}${hours}h ${minutes % 60}m`;
 }

@@ -15,13 +15,13 @@ export const PROGRAM_ID = "6SpQkgcbZjbrz94pYuWDy5nmBo3czhDGxft1uTvSUR8w";
 export const SOL_USD_FEED =
   "ef0d8b6fda2ceba41da15d4095d1da392a0d2f8ed0c6c7bc0f4cfac8c280b56d";
 
-export function epochAt(time: number): number {
-  return Math.floor((time - MONDAY_ZERO) / WEEK);
+export function epochAt(time: number, week = WEEK): number {
+  return Math.floor((time - MONDAY_ZERO) / week);
 }
-export function epochBounds(epoch: number) {
+export function epochBounds(epoch: number, week = WEEK) {
   return {
-    start: MONDAY_ZERO + epoch * WEEK,
-    end: MONDAY_ZERO + (epoch + 1) * WEEK,
+    start: MONDAY_ZERO + epoch * week,
+    end: MONDAY_ZERO + (epoch + 1) * week,
   };
 }
 export function ceilDiv(a: bigint, b: bigint) {

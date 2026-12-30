@@ -2,11 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { NATIVE_MINT } from "@solana/spl-token";
 import { Keypair, type VersionedTransactionResponse } from "@solana/web3.js";
-import {
-  deriveDbcPoolAuthority,
-  type PoolConfig,
-} from "@meteora-ag/dynamic-bonding-curve-sdk";
-import { derivePoolAuthority } from "@meteora-ag/cp-amm-sdk";
+import type { PoolConfig } from "@meteora-ag/dynamic-bonding-curve-sdk";
 import { BN } from "@waffles/shared/client";
 import {
   checkLabel,
@@ -19,6 +15,7 @@ import {
   decodeTrade,
   readTrades,
   toCandles,
+  vaultsOf,
   type Trade,
 } from "../src/raise/trades";
 
@@ -162,16 +159,27 @@ test("only real trades are read from a pool's balance changes", () => {
   const mint = Keypair.generate().publicKey.toBase58(),
     payMint = NATIVE_MINT.toBase58(),
     wallet = Keypair.generate().publicKey;
-  const curve = deriveDbcPoolAuthority().toBase58(),
-    pool = derivePoolAuthority().toBase58();
+  const market = () => ({
+    mint,
+    payMint,
+    pools: [Keypair.generate().publicKey, Keypair.generate().publicKey],
+  });
+  const vaults = vaultsOf(market());
+  // The curve of the first address, and the trading pool of the second.
+  const curve = vaults[0],
+    pool = vaults[3];
   const read = (
-    changes: [owner: string, mint: string, before: string, after: string][],
+    changes: [
+      vault: typeof curve,
+      side: "coins" | "paid",
+      before: string,
+      after: string,
+    ][],
     err: object | null = null,
   ) => {
     const side = (at: 2 | 3) =>
-      changes.map((change) => ({
-        owner: change[0],
-        mint: change[1],
+      changes.map((change, index) => ({
+        accountIndex: index + 1,
         uiTokenAmount: { amount: change[at] },
       }));
     return decodeTrade(
@@ -179,14 +187,21 @@ test("only real trades are read from a pool's balance changes", () => {
       {
         blockTime: 100,
         meta: { err, preTokenBalances: side(2), postTokenBalances: side(3) },
-        transaction: { message: { staticAccountKeys: [wallet] } },
+        transaction: {
+          message: {
+            staticAccountKeys: [
+              wallet,
+              ...changes.map(([vault, kind]) => vault[kind]),
+            ],
+          },
+        },
       } as unknown as VersionedTransactionResponse,
-      { mint, payMint },
+      vaults,
     );
   };
   const buy = read([
-    [curve, mint, "900", "400"],
-    [curve, payMint, "10", "60"],
+    [curve, "coins", "900", "400"],
+    [curve, "paid", "10", "60"],
   ]);
   assert.deepEqual(buy, {
     signature: "signature",
@@ -197,31 +212,42 @@ test("only real trades are read from a pool's balance changes", () => {
     paid: "50",
   });
   const sell = read([
-    [pool, mint, "0", "70"],
-    [pool, payMint, "30", "9"],
+    [pool, "coins", "0", "70"],
+    [pool, "paid", "30", "9"],
   ]);
   assert.equal(sell?.buy, false);
   assert.equal(sell?.paid, "21");
   // A creator payout, then opening the trading pool.
-  assert.equal(read([[curve, payMint, "60", "0"]]), null);
+  assert.equal(read([[curve, "paid", "60", "0"]]), null);
   assert.equal(
     read([
-      [curve, mint, "400", "0"],
-      [curve, payMint, "60", "0"],
-      [pool, mint, "0", "400"],
-      [pool, payMint, "0", "60"],
+      [curve, "coins", "400", "0"],
+      [curve, "paid", "60", "0"],
+      [pool, "coins", "0", "400"],
+      [pool, "paid", "0", "60"],
     ]),
     null,
   );
   assert.equal(
     read(
       [
-        [curve, mint, "900", "400"],
-        [curve, payMint, "10", "60"],
+        [curve, "coins", "900", "400"],
+        [curve, "paid", "10", "60"],
       ],
       { failed: true },
     ),
     null,
+  );
+  // A bigger trade in someone else's pool, in the same transaction.
+  const [stranger] = vaultsOf(market());
+  assert.equal(
+    read([
+      [curve, "coins", "900", "899"],
+      [curve, "paid", "10", "11"],
+      [stranger, "coins", "900", "100"],
+      [stranger, "paid", "0", "5000"],
+    ])?.paid,
+    "1",
   );
 });
 
@@ -248,15 +274,16 @@ test("candles run oldest to newest and join up", () => {
 });
 
 test("a throttled read keeps the trades already read", async () => {
-  const mint = Keypair.generate().publicKey,
-    curve = deriveDbcPoolAuthority().toBase58();
+  const mint = Keypair.generate().publicKey;
+  const market = {
+    mint: mint.toBase58(),
+    payMint: NATIVE_MINT.toBase58(),
+    pools: [mint],
+  };
+  const [curve] = vaultsOf(market);
   const balances = (coins: string, paid: string) =>
-    [
-      [mint.toBase58(), coins],
-      [NATIVE_MINT.toBase58(), paid],
-    ].map(([token, amount]) => ({
-      owner: curve,
-      mint: token,
+    [coins, paid].map((amount, index) => ({
+      accountIndex: index + 1,
       uiTokenAmount: { amount },
     }));
   const connectionFailingAt = (failing: number) => {
@@ -274,15 +301,12 @@ test("a throttled read keeps the trades already read", async () => {
             preTokenBalances: balances("9", "1"),
             postTokenBalances: balances("4", "6"),
           },
-          transaction: { message: { staticAccountKeys: [mint] } },
+          transaction: {
+            message: { staticAccountKeys: [mint, curve.coins, curve.paid] },
+          },
         };
       },
     } as unknown as Connection;
-  };
-  const market = {
-    mint: mint.toBase58(),
-    payMint: NATIVE_MINT.toBase58(),
-    pools: [mint],
   };
   const partial = await readTrades(connectionFailingAt(2), market);
   assert.deepEqual(

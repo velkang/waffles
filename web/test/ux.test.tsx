@@ -15,6 +15,7 @@ test("a small real lock is never labelled zero percent", () => {
 test("weekly cutoff never counts backwards after closing", () => {
   assert.equal(weekRemaining(100, 100000), "Week closed");
   assert.equal(weekRemaining(3660, 0), "1h 1m");
+  assert.equal(weekRemaining(545, 0), "9m 05s");
 });
 test("submitted transactions expose evidence without claiming confirmation", () => {
   const markup = renderToStaticMarkup(

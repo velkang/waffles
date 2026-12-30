@@ -44,6 +44,36 @@ Configure a devnet RPC and matching runtime settings in the ignored `.dev.vars`
 files before starting ingestion. Never commit RPC credentials or signing keys.
 Keep wallets on public Solana devnet.
 
+### Weekly raffle on devnet
+
+The Raffle page reads the pot and tickets from Solana. An operator runs each
+draw from this computer:
+
+```sh
+RAFFLE_PLATFORM_KEY=/path/to/platform.json pnpm raffle fund 0.1
+pnpm raffle draw
+```
+
+`fund` collects Waffles' trading fees from SOL raises, adds half to this week's
+pot, then adds the optional extra test SOL. `draw` waits for the week to end,
+stores the ticket list's hash onchain, picks winners with Drand, and publishes the
+result to local storage, or to the live site with `RAFFLE_PUBLISH=remote`. If a
+draw stops partway, run it again with the week number: `pnpm raffle draw <week>`.
+Keep `.wrangler/raffle` until then, because it holds the frozen ticket list.
+
+Devnet runs the contract built with the `short-week` feature, where a week lasts
+ten minutes. Any other build keeps seven days. The earlier jobs Worker assumes
+seven-day weeks, so don't restart it against this deployment.
+
+Devnet only accepts contracts in the sBPFv3 format, which older Solana tools
+can't build. Use `cargo-build-sbf` from Agave 4.3.0 with platform-tools v1.57:
+
+```sh
+cd solana/programs/waffles
+CARGO_PROFILE_RELEASE_OPT_LEVEL=z cargo-build-sbf --arch v3 --tools-version v1.57 \
+  --features short-week,no-idl,no-log-ix-name
+```
+
 ## Cloudflare deployment
 
 The public site is https://waffles-web.velikanghost.workers.dev.

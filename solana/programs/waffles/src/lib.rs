@@ -53,6 +53,17 @@ pub mod waffles {
         );
         Ok(())
     }
+    /// Anyone can add SOL to this week's raffle, such as fees earned on Meteora.
+    pub fn fund_raffle(ctx: Context<FundRaffle>, amount: u64) -> Result<()> {
+        require!(amount > 0, Fault::Invalid);
+        pay(
+            &ctx.accounts.payer.to_account_info(),
+            &ctx.accounts.raffle.to_account_info(),
+            amount,
+        )?;
+        ctx.accounts.raffle.amount = add(ctx.accounts.raffle.amount, amount)?;
+        Ok(())
+    }
     pub fn create(ctx: Context<Create>, args: CreateArgs) -> Result<()> {
         let now = Clock::get()?.unix_timestamp;
         require!(
@@ -902,6 +913,14 @@ pub struct InitFund<'info> {
     pub payer: Signer<'info>,
     #[account(init_if_needed,payer=payer,space=8+Fund::INIT_SPACE,seeds=[b"fund".as_ref(),&[kind],mint.as_ref(),&epoch_id.to_le_bytes()],bump)]
     pub fund: Account<'info, Fund>,
+    pub system_program: Program<'info, System>,
+}
+#[derive(Accounts)]
+pub struct FundRaffle<'info> {
+    #[account(mut)]
+    pub payer: Signer<'info>,
+    #[account(mut,seeds=[b"fund".as_ref(),&[0],Pubkey::default().as_ref(),&epoch(Clock::get()?.unix_timestamp).to_le_bytes()],bump=raffle.bump)]
+    pub raffle: Account<'info, Fund>,
     pub system_program: Program<'info, System>,
 }
 #[event_cpi]

@@ -257,6 +257,42 @@ export type Waffles = {
       ]
     },
     {
+      "name": "fundRaffle",
+      "docs": [
+        "Anyone can add SOL to this week's raffle, such as fees earned on Meteora."
+      ],
+      "discriminator": [
+        212,
+        14,
+        200,
+        71,
+        30,
+        87,
+        137,
+        222
+      ],
+      "accounts": [
+        {
+          "name": "payer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "raffle",
+          "writable": true
+        },
+        {
+          "name": "systemProgram"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
       "name": "graduate",
       "discriminator": [
         45,

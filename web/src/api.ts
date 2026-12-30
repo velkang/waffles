@@ -1,4 +1,4 @@
-import type { SolClaim, CategoryTickets } from "@waffles/shared/solana";
+import type { Draw } from "./raise/raffle";
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, init);
   const data = await response.json();
@@ -14,23 +14,7 @@ export interface Config {
   genesisHash: string;
   configured: boolean;
 }
-export interface CurrentRewards {
-  epoch: number;
-  start: number;
-  end: number;
-  poolSol: string;
-  totalTickets: string;
-  winningTickets: string | null;
-  missingPrices: number;
-  user: ({ wallet: string } & CategoryTickets) | null;
-  leaderboard: ({ wallet: string; volumeUsd: string } & CategoryTickets)[];
-}
 export const api = {
   config: () => request<Config>("/v1/config"),
-  rewards: (wallet?: string) =>
-    request<CurrentRewards>(
-      `/v1/rewards/current${wallet ? `?address=${wallet}` : ""}`,
-    ),
-  claims: (wallet: string) =>
-    request<{ claims: SolClaim[] }>(`/v1/rewards/claims/${wallet}`),
+  draws: () => request<{ draws: Draw[] }>("/v1/raffle/draws"),
 };

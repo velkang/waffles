@@ -7,7 +7,11 @@ pub const CURVE_TOKENS: u64 = 793_100_000_000_000;
 pub const POOL_TOKENS: u64 = SUPPLY - CURVE_TOKENS;
 pub const MIN_TOKENS: u64 = INITIAL_TOKENS - CURVE_TOKENS;
 pub const INITIAL_SOL: u64 = 30_000_000_000;
+#[cfg(not(feature = "short-week"))]
 pub const WEEK: i64 = 604_800;
+/// Devnet demos only: a raffle week lasts ten minutes.
+#[cfg(feature = "short-week")]
+pub const WEEK: i64 = 600;
 pub fn epoch(now: i64) -> u64 {
     ((now - 345_600) / WEEK) as u64
 }

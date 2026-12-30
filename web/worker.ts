@@ -105,6 +105,31 @@ async function asset(name: string, env: Env) {
   object.writeHttpMetadata(headers);
   return new Response(object.body, { headers });
 }
+const DRAWS_SHOWN = 30;
+/** Published draws, newest first. Only the raffle script can add them. */
+async function draws(env: Env) {
+  const names: string[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await env.MEDIA.list({ prefix: "raffle/", cursor });
+    names.push(...page.objects.map(({ key }) => key));
+    cursor = page.truncated ? page.cursor : undefined;
+  } while (cursor);
+  // Week numbers all have the same length, so names sort by week.
+  const files = await Promise.all(
+    names
+      .sort()
+      .slice(-DRAWS_SHOWN)
+      .reverse()
+      .map(async (name) => (await env.MEDIA.get(name))?.text()),
+  );
+  return new Response(`{"draws":[${files.filter(Boolean).join(",")}]}`, {
+    headers: {
+      "Content-Type": "application/json",
+      "Cache-Control": "no-store",
+    },
+  });
+}
 
 async function route(request: Request, env: Env) {
   const { pathname } = new URL(request.url);
@@ -116,6 +141,7 @@ async function route(request: Request, env: Env) {
         configured: true,
         upgradeAuthority: null,
       });
+    if (pathname === "/v1/raffle/draws") return draws(env);
     if (pathname.startsWith("/v1/assets/"))
       return asset(pathname.slice("/v1/assets/".length), env);
   }

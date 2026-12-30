@@ -6,13 +6,14 @@
     "dev": "pnpm --filter @waffles/web run \"/^dev/\"",
     "build": "pnpm --filter @waffles/shared build && pnpm --filter @waffles/web build && pnpm --filter @waffles/api-worker build && pnpm --filter @waffles/jobs build",
     "test": "pnpm --filter @waffles/shared test && pnpm --filter @waffles/api-worker test",
-    "test:ux": "pnpm --filter @waffles/shared exec tsx --tsconfig ../web/tsconfig.json --test ../web/test/ux.test.tsx ../web/test/raise.test.ts",
+    "test:ux": "pnpm --filter @waffles/shared exec tsx --tsconfig ../web/tsconfig.json --test ../web/test/ux.test.tsx ../web/test/raise.test.ts ../web/test/raffle.test.ts",
     "dev:web": "pnpm --filter @waffles/web dev",
     "dev:api": "pnpm --filter @waffles/api-worker dev",
     "check": "pnpm --filter @waffles/shared build && pnpm --filter @waffles/web check && pnpm --filter @waffles/api-worker check && pnpm --filter @waffles/jobs check",
     "test:program": "cargo +1.93.0 test --manifest-path solana/Cargo.toml",
     "db:local": "pnpm --filter @waffles/api-worker db:local",
     "verify:distribution": "pnpm --filter @waffles/shared exec node --import tsx ../jobs/scripts/replay.ts",
+    "raffle": "node web/raffle.mjs",
     "solana:initialize": "pnpm --filter @waffles/shared exec node --import tsx test/initialize.ts",
     "test:validator": "pnpm --filter @waffles/shared test:validator"
   }
